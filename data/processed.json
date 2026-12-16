@@ -61,6 +61,18 @@
       ],
       "status": "draft",
       "subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions"
+    },
+    {
+      "created_at": "2026-12-16T23:23:10Z",
+      "email_id": "em_1mzhzddwpq9crvv8zbync6p22z",
+      "items": [
+        "SC:28359",
+        "SC:28355",
+        "COA:6172",
+        "COA:6173"
+      ],
+      "status": "about_to_send",
+      "subject": "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)"
     }
   ],
   "items": {
@@ -185,34 +197,34 @@
       "status": "summarized"
     },
     "COA:6172": {
-      "attempts": 1,
+      "attempts": 2,
       "case_name": "State v. Dlanor P. Tilton",
       "court": "COA",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
-      "error": "the AI service was unavailable",
+      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)",
+      "email_id": "em_1mzhzddwpq9crvv8zbync6p22z",
+      "error": null,
       "filed_date": "2026-12-09",
       "first_seen": "2026-12-16T22:05:00Z",
       "kind": "opinion",
-      "last_attempt": "2026-12-16T22:05:00Z",
+      "last_attempt": "2026-12-16T23:23:10Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6172.pdf",
       "source": "courtlistener-api",
-      "status": "failed"
+      "status": "summarized"
     },
     "COA:6173": {
-      "attempts": 1,
+      "attempts": 2,
       "case_name": "State v. Samantha F. Rabon",
       "court": "COA",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
-      "error": "the AI service was unavailable",
+      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)",
+      "email_id": "em_1mzhzddwpq9crvv8zbync6p22z",
+      "error": null,
       "filed_date": "2026-12-16",
       "first_seen": "2026-12-16T22:05:00Z",
       "kind": "opinion",
-      "last_attempt": "2026-12-16T22:05:00Z",
+      "last_attempt": "2026-12-16T23:23:10Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6173.pdf",
       "source": "courtlistener-api",
-      "status": "failed"
+      "status": "summarized"
     },
     "SC:28353": {
       "attempts": 1,
@@ -245,19 +257,19 @@
       "status": "summarized"
     },
     "SC:28355": {
-      "attempts": 1,
+      "attempts": 2,
       "case_name": "Reid Fleming v. LG Chem Ltd.",
       "court": "SC",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
-      "error": "the AI service was unavailable",
+      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)",
+      "email_id": "em_1mzhzddwpq9crvv8zbync6p22z",
+      "error": null,
       "filed_date": "2026-12-16",
       "first_seen": "2026-11-16T23:28:24Z",
       "kind": "opinion",
-      "last_attempt": "2026-12-16T22:05:00Z",
+      "last_attempt": "2026-12-16T23:23:10Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28355.pdf",
       "source": "courtlistener-api",
-      "status": "failed"
+      "status": "summarized"
     },
     "SC:28356": {
       "attempts": 1,
@@ -305,21 +317,21 @@
       "status": "summarized"
     },
     "SC:28359": {
-      "attempts": 1,
+      "attempts": 2,
       "case_name": "State v. Desmond Lamar Green",
       "court": "SC",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
-      "error": "the AI service was unavailable",
+      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)",
+      "email_id": "em_1mzhzddwpq9crvv8zbync6p22z",
+      "error": null,
       "filed_date": "2026-12-09",
       "first_seen": "2026-12-16T22:05:00Z",
       "kind": "opinion",
-      "last_attempt": "2026-12-16T22:05:00Z",
+      "last_attempt": "2026-12-16T23:23:10Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28359.pdf",
       "source": "courtlistener-api",
-      "status": "failed"
+      "status": "summarized"
     }
   },
-  "updated_at": "2026-12-16T22:05:00Z",
+  "updated_at": "2026-12-16T23:23:10Z",
   "version": 1
 }
