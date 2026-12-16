@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 
 import pytest
+import requests
 import responses
 
 from src.config import DEFAULT_LLM_BASE_URL, Settings
@@ -157,7 +158,7 @@ def test_a_persistent_rate_limit_stops_the_run_without_printing_the_key():
     assert info.value.status == 429
     assert "free tier" in str(info.value)
     assert KEY not in str(info.value)
-    assert clock.slept == [2.0, 4.0, 8.0, 16.0]
+    assert clock.slept == [5.0, 15.0, 30.0, 60.0]
 
 
 def test_a_long_retry_after_stops_the_run_immediately():
@@ -218,13 +219,50 @@ def test_a_cached_summary_makes_no_request(tmp_path):
     assert again.summary is not None and again.summary.case_name == "Reid Fleming v. LG Chem Ltd."
 
 
-def test_server_error_is_retried_once_then_fails_the_item():
+def test_server_error_is_retried_with_backoff_inside_one_item_attempt():
+    clock = Clock()
     with responses.RequestsMock() as rsps:
-        rsps.post(URL, status=503, json={"error": {"message": "unavailable"}})
-        rsps.post(URL, status=503, json={"error": {"message": "unavailable"}})
-        result = run_one(summarizer(settings()))
-        assert len(rsps.calls) == 2
+        rsps.post(URL, status=503, json={"error": {"message": "This model is currently experiencing high demand"}})
+        result = run_one(summarizer(settings(llm_fallback_model=""), clock=clock))
+        assert len(rsps.calls) == 5  # the try plus four waits; not a second opinion attempt
     assert not result.ok and result.error == "the AI service was unavailable"
+    assert clock.slept == [5.0, 15.0, 30.0, 60.0]
+
+
+def test_a_timeout_is_retried_with_backoff_then_succeeds():
+    clock = Clock()
+    seen = {"n": 0}
+
+    def answer(request):
+        seen["n"] += 1
+        if seen["n"] == 1:
+            raise requests.ReadTimeout("read timed out")
+        return (200, {}, json.dumps(completion()))
+
+    with responses.RequestsMock() as rsps:
+        rsps.add_callback(responses.POST, URL, callback=answer, content_type="application/json")
+        result = run_one(summarizer(settings(llm_fallback_model=""), clock=clock))
+    assert result.ok
+    assert clock.slept == [5.0]
+
+
+def test_fallback_model_is_tried_after_the_primary_retries_are_exhausted():
+    seen = {"n": 0}
+
+    def answer(request):
+        seen["n"] += 1
+        model = json.loads(request.body)["model"]
+        if seen["n"] <= 5:
+            assert model == "gemini-3.8-flash"
+            return (503, {}, json.dumps({"error": {"message": "high demand"}}))
+        assert model == "gemini-3.5-flash-lite"
+        return (200, {}, json.dumps(completion(model="gemini-3.5-flash-lite")))
+
+    with responses.RequestsMock() as rsps:
+        rsps.add_callback(responses.POST, URL, callback=answer, content_type="application/json")
+        result = run_one(summarizer(settings(llm_fallback_model="gemini-3.5-flash-lite")))
+    assert result.ok and result.model == "gemini-3.5-flash-lite"
+    assert seen["n"] == 6
 
 
 # --------------------------------------------------------------------------- dry run through the pipeline

@@ -445,6 +445,7 @@ In GitHub, set these under **Settings** > **Secrets and variables** > **Actions*
 | `LLM_PROVIDER` | `openai` | Variable | `openai` calls `LLM_BASE_URL` (Gemini by default). `anthropic` uses Claude and needs `ANTHROPIC_API_KEY`. |
 | `LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | Variable | OpenAI-compatible chat endpoint. The job posts to `{base}/chat/completions`. |
 | `LLM_MODEL` | `gemini-3.8-flash` | Variable | A current free-tier Gemini model with a long context window. |
+| `LLM_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Variable | Tried after the primary model's retries are exhausted. `off` disables it. |
 | `LLM_REASONING_EFFORT` | `low` | Variable | `low`, `medium`, `high`, `xhigh`, `minimal`, or `off` (omit the parameter). |
 | `LLM_MIN_INTERVAL_SECONDS` | `6` (0–120) | Variable | Pause between summary requests, so a free-tier rate limit is not hit. |
 | `ANTHROPIC_API_KEY` | (none) | **Secret**, in GitHub only | Used only when `LLM_PROVIDER=anthropic`. Ignored in `.env`. |
@@ -501,6 +502,20 @@ The last digest that went out covered opinions filed on November 18, 2026. Sched
 4. In Buttondown, open the new draft and read it before you send it yourself. Do not turn on `AUTO_SEND` for this run.
 
 SC 28355, *Reid Fleming v. LG Chem Ltd.*, was refiled on December 16, 2026. You do not list it in `force_include`. If CourtListener's filing date for that opinion is later than the November 12 date already recorded, the usual refile rule includes the new version. If the recorded filing date is not earlier, it stays processed and is not sent again.
+
+### Sending today's opinions after the December 16 draft
+
+Run 96 created a Buttondown draft, "SC Advance Sheet Digest — December 16, 2026 — 12 opinions". The 6:17 PM Eastern scheduled run then sent a supplement, "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)", with SC 28359, the December 16 refile of SC 28355, COA 6172, and COA 6173. SC 28358 was left in the unsent 12-opinion draft. `AUTO_SEND` is on, which is why that scheduled run sent.
+
+`data/processed.json` puts those five December opinions back to pending, and it drops both December 16 digest records, so the next real run is one digest rather than another supplement. Their earlier failed attempts do not count. The older September and October Court of Appeals opinions (6164, 6165, 6166, 6167, 6168, and 6169) are marked done and are not emailed. SC 28353 (Taylor, October 21) stays summarized and is outside the normal 10-day window.
+
+Delete the unsent 12-opinion draft before the next real run. The four-opinion supplement was already accepted for sending; deleting it does not unsend it. Then, with this change merged:
+
+1. Actions > **Weekly SC Advance Sheet Digest** > **Run workflow**.
+2. **dry_run:** off. **draft_only:** off. Leave **lookback_days**, **max_opinions**, and **force_include** blank.
+3. That run sends one digest of the December opinions that receive a summary. Opinions that still have no summary are left out and tried again later.
+
+A scheduled run does not send unless the `AUTO_SEND` variable is true. Unchecking **draft_only** on a manual run is what sends. The hourly Wednesday and Thursday schedule keeps making drafts (or sending, if you later set `AUTO_SEND`) for whatever is new after that.
 
 ## Local development
 

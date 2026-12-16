@@ -52,6 +52,10 @@ MAX_DIGESTS = 500  # digest records kept; the oldest are dropped first
 STATUS_SUMMARIZED = "summarized"
 STATUS_FAILED = "failed"
 STATUS_LISTED_ONLY = "listed_only"  # over the per-run cap: listed in a digest without a summary
+# An outage (HTTP 5xx, timeout, rate limit) may be retried for this many runs. A bad document
+# still stops after MAX_ATTEMPTS_PER_ITEM. "the AI service was unavailable" is ERR_UNAVAILABLE.
+TRANSIENT_ERROR = "the AI service was unavailable"
+TRANSIENT_ATTEMPT_LIMIT = 8
 STATUS_SKIPPED_FIRST_RUN = "skipped_first_run"  # older than the first run's most recent week: never emailed
 
 _KNOWN_KEYS = ("version", "updated_at", "items", "aliases", "digests")
@@ -237,7 +241,8 @@ class State:
         if status in (STATUS_SUMMARIZED, STATUS_LISTED_ONLY, STATUS_SKIPPED_FIRST_RUN):
             return False
         if status == STATUS_FAILED:
-            return _count(record.get("attempts")) < max_attempts
+            limit = TRANSIENT_ATTEMPT_LIMIT if record.get("error") == TRANSIENT_ERROR else max_attempts
+            return _count(record.get("attempts")) < limit
         log.warning(
             "%s has an unrecognized status %r in %s, so it is treated as already processed.",
             item.label,
@@ -478,13 +483,14 @@ class State:
         out. The next digest lists them without a summary, so every opinion still reaches
         subscribers with its link.
         """
-        return [
-            (key, dict(record))
-            for key, record in sorted(self._items.items())
-            if record.get("status") == STATUS_FAILED
-            and not record.get("email_id")
-            and _count(record.get("attempts")) >= max_attempts
-        ]
+        owed: list[tuple[str, dict[str, Any]]] = []
+        for key, record in sorted(self._items.items()):
+            if record.get("status") != STATUS_FAILED or record.get("email_id"):
+                continue
+            limit = TRANSIENT_ATTEMPT_LIMIT if record.get("error") == TRANSIENT_ERROR else max_attempts
+            if _count(record.get("attempts")) >= limit:
+                owed.append((key, dict(record)))
+        return owed
 
     def _record_for_key(self, key: str) -> dict[str, Any] | None:
         record = self._items.get(key)

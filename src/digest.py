@@ -93,6 +93,14 @@ class DigestInput:
     source: str = "courtlistener-api"
     supplement_to: str | None = None
     cap: int | None = None
+    # A draft or dry run may list opinions that have no summary. A sent email never does.
+    review_draft: bool = False
+
+
+UNSUMMARIZED_NOTE = (
+    "**Not sent:** an opinion with no AI summary is listed in this draft for review only. "
+    "It will not be included in the email that goes to subscribers. It stays pending and is tried again on a later run."
+)
 
 
 @dataclass
@@ -654,6 +662,8 @@ def render_markdown(inp: DigestInput, subject: str) -> str:
     if inp.mock or any(r.mock for r in inp.results):
         blocks.append(f"**{MOCK_BANNER}**")
     blocks.append(_intro(inp))
+    if inp.review_draft and (any(not result.ok for result in inp.results) or inp.overflow):
+        blocks.append(UNSUMMARIZED_NOTE)
     blocks.append(_rule_changes(inp, buckets))
     # A supplement leaves out empty court sections: "No new published opinions" would deny the earlier issue.
     show_empty = not inp.supplement_to
