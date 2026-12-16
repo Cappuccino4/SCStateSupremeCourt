@@ -13,7 +13,7 @@ import logging
 from datetime import date, timedelta
 
 from . import extract
-from .config import ConfigError, Settings
+from .config import MAX_LOOKBACK_DAYS, ConfigError, Settings
 from .models import Court, Item, ItemKind, ScrapeResult
 from .net import PoliteSession
 from .sources import courtlistener, sccourts
@@ -62,6 +62,36 @@ def find_items(settings: Settings, session: PoliteSession, today: date) -> Scrap
         source,
     )
 
+    result = _fetch_window(settings, session, today, filed_after, courts, source)
+    result = _add_force_included(settings, session, today, courts, source, filed_after, result)
+
+    items: list[Item] = []
+    seen: set[str] = set()
+    for item in result.items:
+        if item.filed_date > today:
+            log.info("Leaving out %s: it is dated %s, after %s.", item.label, _fmt(item.filed_date), _fmt(today))
+            continue
+        key = item.key
+        if key in seen:
+            log.debug("Leaving out a duplicate of %s.", item.label)
+            continue
+        seen.add(key)
+        items.append(item)
+
+    _log_found(items, courts, source == "sccourts" and settings.include_orders)
+    return ScrapeResult(
+        items=items,
+        source=result.source,
+        advance_sheets=list(result.advance_sheets),
+        warnings=list(result.warnings),
+        checked_advance_sheets=list(result.checked_advance_sheets),
+    )
+
+
+def _fetch_window(
+    settings: Settings, session: PoliteSession, today: date, filed_after: date, courts: list[Court], source: str
+) -> ScrapeResult:
+    """One source read for opinions filed on or after ``filed_after``."""
     if source == "sccourts":
         if not courts and not settings.include_orders:
             log.warning("%s", NO_COURTS)
@@ -91,27 +121,78 @@ def find_items(settings: Settings, session: PoliteSession, today: date) -> Scrap
         )
     else:
         raise ConfigError(f"SOURCE must be courtlistener or sccourts (got {settings.source!r})")
+    return result
 
-    items: list[Item] = []
-    seen: set[str] = set()
-    for item in result.items:
-        if item.filed_date > today:
-            log.info("Leaving out %s: it is dated %s, after %s.", item.label, _fmt(item.filed_date), _fmt(today))
-            continue
-        key = item.key
-        if key in seen:
-            log.debug("Leaving out a duplicate of %s.", item.label)
-            continue
-        seen.add(key)
-        items.append(item)
 
-    _log_found(items, courts, source == "sccourts" and settings.include_orders)
+def _add_force_included(
+    settings: Settings,
+    session: PoliteSession,
+    today: date,
+    courts: list[Court],
+    source: str,
+    filed_after: date,
+    result: ScrapeResult,
+) -> ScrapeResult:
+    """A second, older search for FORCE_INCLUDE numbers the lookback window did not contain.
+
+    Opinions already in ``result`` stay as they are. The wider search contributes only the
+    requested numbers, so a long catch-up does not pull in every opinion of the last 120 days.
+    Whether one of those opinions is summarized is still decided by data/processed.json.
+    """
+    wanted = settings.force_include
+    if not wanted:
+        return result
+    missing = [token for token in wanted if not any(_matches_force(item, token) for item in result.items)]
+    if not missing:
+        log.info("Every force-included opinion is already inside the lookback window: %s.", ", ".join(wanted))
+        return result
+    wider_after = today - timedelta(days=MAX_LOOKBACK_DAYS)
+    if wider_after >= filed_after:
+        _warn_missing(missing)
+        return result
+    log.info(
+        "Looking back to %s for force-included opinion(s) outside the %d-day window: %s.",
+        _fmt(wider_after),
+        settings.lookback_days,
+        ", ".join(missing),
+    )
+    wider = _fetch_window(settings, session, today, wider_after, courts, source)
+    present = {item.key for item in result.items}
+    extra = [item for item in wider.items if item.key not in present and any(_matches_force(item, token) for token in missing)]
+    still_missing = [token for token in missing if not any(_matches_force(item, token) for item in extra)]
+    if extra:
+        log.info(
+            "Force-included %d opinion(s) from before %s: %s.",
+            len(extra),
+            _fmt(filed_after),
+            "; ".join(f"{item.label} (filed {_fmt(item.filed_date)})" for item in extra),
+        )
+    _warn_missing(still_missing)
     return ScrapeResult(
-        items=items,
+        items=list(result.items) + extra,
         source=result.source,
-        advance_sheets=list(result.advance_sheets),
-        warnings=list(result.warnings),
-        checked_advance_sheets=list(result.checked_advance_sheets),
+        advance_sheets=list(result.advance_sheets) or list(wider.advance_sheets),
+        warnings=list(result.warnings) + [warning for warning in wider.warnings if warning not in result.warnings],
+        checked_advance_sheets=list(result.checked_advance_sheets) or list(wider.checked_advance_sheets),
+    )
+
+
+def _matches_force(item: Item, token: str) -> bool:
+    """True when ``token`` (``28353`` or ``SC:28353``) names this item."""
+    number = (item.number or "").strip()
+    if ":" in token:
+        court, _, wanted = token.partition(":")
+        return item.court.value == court and number == wanted
+    return number == token or item.key == token
+
+
+def _warn_missing(tokens: list[str]) -> None:
+    if not tokens:
+        return
+    log.warning(
+        "Force-included opinion(s) %s were not found in the last %d days. They are left out of this run.",
+        ", ".join(tokens),
+        MAX_LOOKBACK_DAYS,
     )
 
 

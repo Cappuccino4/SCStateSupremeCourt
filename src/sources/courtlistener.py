@@ -554,10 +554,29 @@ def fetch(
     unindexed: list[Item] = []
     if token:
         source = SOURCE_API
-        found, warnings = _fetch_api(session, wanted, filed_after, token) if wanted else ([], [])
-        if check_feeds and wanted:
-            unindexed = _unindexed_from_feeds(session, wanted, filed_after, found)
-            found = found + unindexed
+        try:
+            found, warnings = _fetch_api(session, wanted, filed_after, token) if wanted else ([], [])
+        except SourceError as exc:
+            if not (wanted and _is_timeout(exc)):
+                raise
+            log.warning(
+                "CourtListener's search API timed out (%s). This run will use the public feeds instead.", exc
+            )
+            source = SOURCE_FEED
+            found, warnings = _fetch_feeds(
+                session,
+                wanted,
+                filed_after,
+                intro_warning=(
+                    "CourtListener's search API timed out, so opinions come from the public feeds, which list "
+                    "only the 20 newest decisions per court (published and unpublished). A busy week, or a long "
+                    "lookback, can leave older opinions out; the next run searches again."
+                ),
+            )
+        else:
+            if check_feeds and wanted:
+                unindexed = _unindexed_from_feeds(session, wanted, filed_after, found)
+                found = found + unindexed
     else:
         source = SOURCE_FEED
         found, warnings = _fetch_feeds(session, wanted, filed_after)
@@ -733,8 +752,10 @@ def _is_api_url(url: str) -> bool:
     return parts.scheme.lower() == "https" and host == urlsplit(API_SEARCH_URL).hostname
 
 
-def _fetch_feeds(session: PoliteSession, courts: list[Court], filed_after: date) -> tuple[list[Item], list[str]]:
-    warnings = [_warn(NO_TOKEN_WARNING)]
+def _fetch_feeds(
+    session: PoliteSession, courts: list[Court], filed_after: date, *, intro_warning: str | None = None
+) -> tuple[list[Item], list[str]]:
+    warnings = [_warn(intro_warning or NO_TOKEN_WARNING)]
     items: list[Item] = []
     for court in courts:
         url = FEED_URL.format(court_id=COURT_IDS[court])
@@ -850,6 +871,18 @@ def _unindexed_from_feeds(
             "; ".join(f"{item.label} (filed {_fmt_date(item.filed_date)})" for item in extra),
         )
     return extra
+
+
+def _is_timeout(exc: BaseException) -> bool:
+    """True when ``exc`` (or the error it wraps) is a request that timed out, not a refused request."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if "Timeout" in type(current).__name__ or "timed out" in str(current).lower():
+            return True
+        current = current.__cause__
+    return False
 
 
 def _warn(message: str) -> str:

@@ -2,7 +2,7 @@
 
 This guide is for whoever runs the newsletter, whether this copy or one of your own: setup, costs, configuration, and week-to-week maintenance. If you only want to read the digest, you need none of it; the [README](README.md) describes what subscribers get and how to sign up.
 
-SC Advance Sheet Digest is a free weekly email that summarizes every newly published opinion of the Supreme Court of South Carolina and the South Carolina Court of Appeals for practicing attorneys. It runs by itself on GitHub Actions: it finds the week's new opinions, has Claude summarize each one, and creates the email in Buttondown. The email stays a draft for you to review unless you turn on `AUTO_SEND`. The signup page lives in `docs/`.
+SC Advance Sheet Digest is a free weekly email that summarizes every newly published opinion of the Supreme Court of South Carolina and the South Carolina Court of Appeals for practicing attorneys. It runs by itself on GitHub Actions: it finds the week's new opinions, has Gemini summarize each one, and creates the email in Buttondown. The email stays a draft for you to review unless you turn on `AUTO_SEND`. The signup page lives in `docs/`.
 
 **AI-generated summaries for informational purposes only; not legal advice; always read the full opinion.** See the [Disclaimer](#disclaimer).
 
@@ -18,11 +18,11 @@ SC Advance Sheet Digest is a free weekly email that summarizes every newly publi
 |---|---|
 | **Runs** | GitHub Actions, every hour from 11:17 AM to 9:17 PM Eastern on Wednesdays and Thursdays, or by hand with "Run workflow" |
 | **Opinions** | Published opinions, from CourtListener (Free Law Project) |
-| **Summaries** | Claude API, model `claude-sonnet-5-5` by default |
+| **Summaries** | Gemini API free tier, model `gemini-3.8-flash` by default (any OpenAI-compatible API via `LLM_BASE_URL`) |
 | **Email** | Buttondown. Created as a draft; sent automatically only when `AUTO_SEND=true` |
 | **Memory** | `data/processed.json`, committed by the workflow so nothing is summarized or emailed twice |
 | **Signup page** | GitHub Pages, served from `docs/` |
-| **Typical cost** | About $1–2 a month of Claude API usage. Everything else is free at this scale |
+| **Typical cost** | $0 on Gemini's free tier at this volume. Everything else is free at this scale |
 
 ### The weekly flow
 
@@ -37,7 +37,7 @@ SC Advance Sheet Digest is a free weekly email that summarizes every newly publi
  2. Get the text ......... download each opinion PDF, extract its text,
      |                     shorten very long opinions
      v
- 3. Summarize ............ Claude API: one structured summary per opinion
+ 3. Summarize ............ Gemini API (OpenAI-compatible): one structured summary per opinion
      |                     (capped, at most one retry, cached)
      v
  4. Build the digest ..... the email (Markdown) plus an HTML preview,
@@ -62,7 +62,7 @@ Every issue has the same parts, in this order:
 
 Subjects look like `SC Advance Sheet Digest — November 12, 2026 — 3 opinions`. If a second email goes out for the same week (an opinion posted late, or a summary that wasn't ready for the first issue), it is a **supplement**: its subject ends in "(supplement)", it names the week's earlier issue, and it lists only what it adds. The signup page (`docs/index.html`) shows a sample issue.
 
-Claude works from the opinion's own text only. It is told not to use outside knowledge, to cite only authorities the opinion itself cites, and to write "unclear from the opinion" rather than guess. Facts the program already knows (case name, opinion number, court, filing date, and author) overwrite whatever the model wrote, and the change label (*Changes*, *Clarifies*, *Reaffirms*) always matches the "What changed" text. A very long opinion is shortened first, and its entry says how much of the text the summary is based on. If part of an opinion's PDF can't be read, it isn't summarized from the rest. If a summary can't be made, the opinion is still listed with its link: in that week's email, or, if no email goes out that run, in the next one.
+The model works from the opinion's own text only. It is told not to use outside knowledge, to cite only authorities the opinion itself cites, and to write "unclear from the opinion" rather than guess. Facts the program already knows (case name, opinion number, court, filing date, and author) overwrite whatever the model wrote, and the change label (*Changes*, *Clarifies*, *Reaffirms*) always matches the "What changed" text. A very long opinion is shortened first, and its entry says how much of the text the summary is based on. If part of an opinion's PDF can't be read, it isn't summarized from the rest. If a summary can't be made, the opinion is still listed with its link: in that week's email, or, if no email goes out that run, in the next one.
 
 ## Data sources
 
@@ -99,43 +99,38 @@ Orders then get a **Supreme Court orders** section and appear under **Rule chang
 
 ## Billing
 
-### The Claude API is billed separately from your Claude subscription
+### Gemini's free tier
 
-- A Claude.ai subscription (such as Pro or Max) and the Claude API are **billed separately**. Your subscription covers building and maintaining this project with Claude Code. It does **not** cover the GitHub Action's API calls. Those are paid from prepaid credits in a separate Claude Console account ([steps 2–5](#2-create-a-claude-console-account)).
-- One exception worth checking: Anthropic includes monthly API credits with its Max, Ultra, and Team plans. If you have one of those plans, you can link the credits to your Console organization on claude.ai under Settings > Billing > "API credits". They are used before purchased credits and expire each billing cycle. API usage is never charged to the plan itself.
+Summaries use Google's Gemini API on the free tier, through its OpenAI-compatible endpoint. A normal week is a handful of opinions. That fits the free tier, so the estimated cost in the run log is $0. Requests past the free quota are billed, so leave billing off in Google AI Studio unless you mean to pay. The live rate limits (requests per minute, tokens per minute, requests per day) are shown in AI Studio and reset daily at midnight Pacific.
 
 ### The API key lives only in GitHub Secrets
 
-`ANTHROPIC_API_KEY` belongs in exactly one place: your repository's GitHub Secrets. GitHub hides it in logs and hands it only to the weekly job.
+`LLM_API_KEY` belongs in exactly one place: your repository's GitHub Secrets. GitHub hides it in logs and hands it only to the weekly job.
 
-- **Never set it on your own computer**: not in a terminal, not in Windows environment variables, and not in a shell profile (`~/.zshrc`, `~/.bashrc`, PowerShell's `$PROFILE`). If `ANTHROPIC_API_KEY` is set where Claude Code runs, Claude Code bills your API account instead of using your subscription.
-- **Never put it in a file**, including `.env`, code, and notes, and never paste it into a chat, including Claude. If it ever ends up somewhere it shouldn't, [rotate it](#rotate-the-api-key).
-- **You never need it locally.** The tests and the local preview (`--mock-llm`) don't use it, and a local run without `--mock-llm` stops and tells you so. The program also ignores `ANTHROPIC_API_KEY` and `BUTTONDOWN_API_KEY` if they appear in a `.env` file, and warns you to remove them.
+- **Never set it on your own computer**: not in a terminal, not in environment variables, and not in a shell profile.
+- **Never put it in a file**, including `.env`, code, and notes, and never paste it into a chat. If it ever ends up somewhere it shouldn't, [rotate it](#rotate-the-api-key).
+- **You never need it locally.** The tests and the local preview (`--mock-llm`) don't use it, and a local run without `--mock-llm` stops and tells you so. The program ignores `LLM_API_KEY`, `ANTHROPIC_API_KEY`, and `BUTTONDOWN_API_KEY` if they appear in a `.env` file, and warns you to remove them.
 
 To confirm it isn't set, run one of these. They print only whether the key is set, never its value.
 
 ```powershell
 # Windows PowerShell
 foreach ($scope in "Process", "User", "Machine") {
-  $found = [Environment]::GetEnvironmentVariable("ANTHROPIC_API_KEY", $scope)
+  $found = [Environment]::GetEnvironmentVariable("LLM_API_KEY", $scope)
   if ($found) { "${scope}: SET - remove it" } else { "${scope}: not set (good)" }
 }
-if (Test-Path $PROFILE) { Select-String -Path $PROFILE -Pattern ANTHROPIC_API_KEY | ForEach-Object { "Found in $($_.Path), line $($_.LineNumber)" } }
 ```
 
 ```bash
 # macOS / Linux
-[ -n "${ANTHROPIC_API_KEY:-}" ] && echo "SET - remove it" || echo "not set (good)"
-grep -ns ANTHROPIC_API_KEY ~/.zshrc ~/.zprofile ~/.bashrc ~/.bash_profile ~/.profile | cut -d: -f1,2
+[ -n "${LLM_API_KEY:-}" ] && echo "SET - remove it" || echo "not set (good)"
 ```
-
-To remove it on Windows, run `[Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY", $null, "User")` (use `"Machine"` in an administrator PowerShell if it was set there), and delete any line the profile check found. On macOS or Linux, delete the line the `grep` command found. Then open a new terminal and restart Claude Code.
 
 ### What each service costs
 
 | Service | Cost for this project |
 |---|---|
-| Claude API (Anthropic) | About $1–2 a month on Sonnet, from prepaid credits ([details](#model-and-cost-plan)) |
+| Gemini API | $0 on the free tier at this volume ([details](#model-and-cost-plan)) |
 | GitHub: repository, Actions, Pages | Free for a public repository |
 | CourtListener | Free account and API token |
 | Buttondown | Free for the first 100 subscribers |
@@ -144,30 +139,19 @@ To remove it on Windows, run `[Environment]::SetEnvironmentVariable("ANTHROPIC_A
 
 ### Models
 
-| Model | Role | Price per million tokens (as listed in `src/config.py`) |
+| Model | Role | Price used for the estimate |
 |---|---|---|
-| `claude-sonnet-5-5` | **Default.** Accuracy matters most in summaries attorneys rely on | $2.00 input / $10.00 output |
-| `claude-haiku-5-5` | Low-cost fallback, for when cost matters more than nuance | $0.10 input / $0.50 output |
+| `gemini-3.8-flash` | **Default.** A current free-tier Flash model with a long context window, so a 30,000-token opinion fits | $0 (free tier) |
 
-Switching is one GitHub Variable ([how](#change-the-model)).
+Switching is the GitHub Variable `LLM_MODEL` ([how](#change-the-model)). Another current free-tier model, such as `gemini-4-hydrogen`, works the same way if you set `LLM_MODEL`. The endpoint is `LLM_BASE_URL`, default `https://generativelanguage.googleapis.com/v1beta/openai`.
+
+`LLM_REASONING_EFFORT` defaults to `low`, so the model does not spend the output budget on a long chain of thought before the JSON summary. Set it to `off` to omit that parameter.
 
 ### Expected cost
 
-Plan on about 10 opinions a week, each about 12,000 input tokens (the opinion's text plus the instructions) and about 1,500 output tokens (the summary plus any brief reasoning before it, which is billed as output; the mock run's estimate assumes the same 1,500).
+Plan on about 10 opinions a week. On the free tier the estimate is $0. A dry run in GitHub uses the same free quota as a real run, but the real run that follows it makes no new request for the opinions the dry run already summarized (see the summary cache below).
 
-```text
-Sonnet, one opinion:   12,000 input  x  $2.00 per million  =  $0.024
-                        1,500 output x $10.00 per million  =  $0.015
-                                                    total  ~  $0.039  (about 4 cents)
-One week, 10 opinions:                                     ~  $0.39
-One month (52 weeks / 12 = about 4.33 weeks):              ~  $1.69
-```
-
-On Haiku, the same month comes to about $0.08. Busy weeks and long opinions cost more, so budget $1–2 a month on Sonnet. A dry run in GitHub costs as much as a real run, but the real run that follows it is free for the opinions the dry run already summarized (see the summary cache below).
-
-The prices above are the ones in `src/config.py` (`MODEL_PRICING`), which the program uses only for the estimate in its log. **Verify them against current Anthropic pricing** at https://platform.claude.com/docs/en/about-claude/pricing, and update `MODEL_PRICING` if they change. The Console's Cost page is the record of what you actually pay.
-
-The worst case is bounded too. Each opinion gets at most two requests per run, each capped at about 30,000 tokens of opinion text (plus about 2,500 tokens of instructions) and 4,000 output tokens (6,000 on the retry). That is at most about $0.23 per opinion on Sonnet. One exception: when the model declines a document and Anthropic's server-side fallback model answers instead (`SUMMARY_REFUSAL_FALLBACK`), that one request bills both model runs, so the rare opinion that is declined twice can cost about twice as much. With the 25-item cap a single run stays under about $6 (about $12 in that unlikely extreme), and the $5 monthly spend limit stops spending before that. The cost summary counts both runs of a fallback request.
+Each opinion gets at most two requests per run (a bad or cut-off reply is retried once). HTTP 429 is retried separately, with a pause, and does not use up that one retry. Requests are spaced 6 seconds apart. If the free-tier limit is still hit after the retries, the run stops with no email.
 
 ### Cost safeguards
 
@@ -183,7 +167,7 @@ The worst case is bounded too. Each opinion gets at most two requests per run, e
 | A run where every summary fails | built in | No email is created, and the run fails. Failures that would happen again for the same document (an invalid or cut-off reply, a refusal, an unreadable PDF) are still counted in `data/processed.json`, so such an opinion is tried in at most `MAX_ATTEMPTS_PER_ITEM` runs and then listed, with its link and without a summary, in the next email. An outage ("the AI service was unavailable") is not counted. The very first run records nothing. |
 | Token logging for every call | log | One line per opinion: tokens in and out, estimated cost, the model that answered, seconds taken, and the request id. |
 | Cost summary for every run | log, run page, `run_summary.json` | Requests, input and output tokens, estimated cost, and the prices used. A mock run also estimates what the API would have cost. |
-| Limits outside the code | Claude Console | Prepaid credits with auto-reload off, a $5 monthly spend limit, and a $2 email alert ([steps 3–4](#3-buy-prepaid-credits-with-auto-reload-off)). |
+| Limits outside the code | Google AI Studio | Gemini's free tier limits requests per minute and per day. The job paces requests and retries HTTP 429. The live numbers are in AI Studio ([step 2](#2-create-a-gemini-api-key)). |
 
 ## Setup, step by step
 
@@ -192,17 +176,17 @@ Do these in order. If you can, create the Buttondown account (step 8) early: But
 | Step | What | Where |
 |---|---|---|
 | 1 | [Create the repository and push the code](#1-create-the-github-repository-and-push) | GitHub |
-| 2 | [Create a Claude Console account](#2-create-a-claude-console-account) | platform.claude.com |
-| 3 | [Buy $5–10 of credits, with auto-reload off](#3-buy-prepaid-credits-with-auto-reload-off) | Console: Billing |
-| 4 | [Set a $5 monthly spend limit and a $2 email alert](#4-set-a-monthly-spend-limit-and-an-email-alert) | Console: Spend limits |
-| 5 | [Create the API key `sc-advance-sheet-github`](#5-create-the-api-key) | Console: API keys, then GitHub Secrets |
+| 2 | [Create a Gemini API key](#2-create-a-gemini-api-key) | aistudio.google.com |
+| 3 | [Confirm you are on the free tier](#3-confirm-the-free-tier) | Google AI Studio |
+| 4 | [Know the free-tier rate limits](#4-know-the-free-tier-rate-limits) | Google AI Studio: Rate limits |
+| 5 | [Add the key as `LLM_API_KEY`](#5-add-the-api-key) | GitHub Secrets |
 | 6 | [Get a free CourtListener API token](#6-get-a-courtlistener-api-token) | courtlistener.com |
 | 7 | [Add Secrets and Variables](#7-add-github-secrets-and-variables) | GitHub: Settings |
 | 8 | [Set up Buttondown and connect the signup form](#8-set-up-buttondown) | buttondown.com |
 | 9 | [Publish the signup page](#9-publish-the-signup-page) | GitHub: Settings > Pages |
 | 10 | [First dry run](#10-do-a-first-dry-run) | GitHub: Actions |
 | 11 | [First real draft and a test email](#11-create-a-first-real-draft-and-send-a-test) | GitHub: Actions, then Buttondown |
-| 12 | [Check usage against the log](#12-check-usage-in-the-console) | Console: Usage |
+| 12 | [Check usage against the log](#12-check-usage-in-the-console) | Google AI Studio |
 | 13 | [Go live](#13-go-live) | GitHub: Variables |
 
 > **The schedule is active as soon as the workflow is on GitHub.** Until setup is finished, a scheduled run either stops at once with an "... is not set" message (before it fetches anything or spends money), or, once the keys are in, creates a Buttondown **draft** only, because `AUTO_SEND` is off.
@@ -235,46 +219,34 @@ Finally, open the repository's **Actions** tab:
 - The left sidebar should list **Weekly SC Advance Sheet Digest** and **Tests**. Your push starts a **Tests** run, which should finish with a green check.
 - No permission settings need changing. The weekly workflow grants itself permission to commit `data/processed.json` (`permissions: contents: write` in its file), which is enough for a repository you own.
 
-### 2. Create a Claude Console account
+### 2. Create a Gemini API key
 
-1. Go to https://platform.claude.com and choose **Continue with Google** or **Continue with email**. The email option sends you a login link; there is no password.
-2. This account is separate from your claude.ai account, even with the same email address, and your subscription doesn't carry over. (Some messages in the job's log call it the "Anthropic Console".)
+1. Open https://aistudio.google.com/apikey and sign in with the Google account that should own the key.
+2. Click **Create API key**. Google shows the key once. Copy it.
 
-New organizations may start on a lower "Evaluation" usage tier. A weekly job doesn't come close to its limits.
+The weekly job sends that key only to Gemini's OpenAI-compatible endpoint (`https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`). It never prints the key.
 
-### 3. Buy prepaid credits with auto-reload off
+### 3. Confirm the free tier
 
-1. Open the Billing page, https://platform.claude.com/settings/billing, and click **Buy credits** (on a first purchase the button may read "Purchase credits"). Buy **$5 to $10**. Tax may be added.
-2. In the "Credit balance" section, check auto-reload:
-   - If the button reads **Set up auto-reload**, auto-reload is off. Leave it that way.
-   - If it reads **Manage auto-reload**, it is on. Click **Manage auto-reload** > **Turn off**, and confirm with **Turn off**.
-   - Don't click **Turn on and purchase** or **Update and purchase**: both charge you immediately.
+In Google AI Studio, confirm the project is on the free tier. `gemini-3.8-flash` is a current free-tier Flash model with a long context window, which is why it is the default: a shortened opinion (at most `MAX_INPUT_TOKENS_PER_OPINION`, 30,000 tokens) fits. Requests past the free quota are billed, so leave billing off unless you mean to pay. The run's cost estimate is $0 and says to verify the current limits.
 
-With auto-reload off, API calls simply stop when the balance reaches zero, so you can never spend more than you prepaid. When that happens, a run stops with "The Anthropic account's prepaid credit balance is too low" and emails nothing. Credits expire one year after purchase and aren't refundable, so buy small amounts: at $1–2 a month, $10 lasts about 5 to 10 months.
+### 4. Know the free-tier rate limits
 
-### 4. Set a monthly spend limit and an email alert
+Free-tier limits are requests per minute, tokens per minute, and requests per day. Google shows the live numbers for your project in AI Studio; they are not a single public figure, and the daily quota resets at midnight Pacific.
 
-The email alert is set on a workspace, and the Console can't put limits on its Default Workspace, so first create a workspace for this project. The API key in step 5 goes into the same workspace.
+The job spaces summary requests `LLM_MIN_INTERVAL_SECONDS` apart (6 seconds, about 10 a minute) and, on HTTP 429, waits and retries. If the limit is still in force after those retries, or the server asks for a wait longer than a minute, the run stops with no email and `data/processed.json` unchanged. A normal week is a handful of opinions, well under a daily free-tier cap.
 
-1. **Workspace.** Go to https://platform.claude.com/settings/workspaces and click **Create workspace**. Name it `sc-advance-sheet-digest`, pick a color, and click **Create workspace**.
-2. **$5 monthly limit.** Go to https://platform.claude.com/settings/spend-limits. Next to your organization's "Monthly spend limit", click **Adjust limit** (or **Set limit**) and enter **5**. If the Console won't accept $5, use the lowest amount it allows.
-3. **Email alert at about $2.** On the same page, under "Workspace limits", choose `sc-advance-sheet-digest` from the dropdown. Click **Add notification** (or **Edit**) next to "Email notifications" and enter **2**. If the page insists on a workspace spend limit as well, enter one below the organization's limit, such as $4.
+### 5. Add the API key
 
-Limits are per calendar month. Once the limit is reached, the API refuses requests until the next month or until you raise it, and a run ends without an email ([what to do](#raise-or-lower-the-spend-limit)).
+The key is shown only once, so open the place it goes before you create it if you have not copied it yet.
 
-### 5. Create the API key
+1. Open your repository's **Settings** > **Secrets and variables** > **Actions** > **New repository secret**.
+2. **Name:** `LLM_API_KEY` (exactly that).
+3. **Secret:** paste the Gemini key. Click **Add secret**.
 
-The key is shown only once, so open the place it goes before you create it.
+Paste it nowhere else: not into a chat, code, a document, an email, or a `.env` file. You don't need to keep a copy. If you lose it, delete it in AI Studio and create a new one ([rotate the key](#rotate-the-api-key)).
 
-1. In a second browser tab, open your repository's **Settings** > **Secrets and variables** > **Actions** > **New repository secret**, and type `ANTHROPIC_API_KEY` in **Name**.
-2. In the Console, go to https://platform.claude.com/settings/keys and click **Create key**:
-   - **Name:** `sc-advance-sheet-github`
-   - **Workspace:** `sc-advance-sheet-digest` (from step 4). The key must belong to a workspace, because this project doesn't send the extra workspace header that a key without one requires.
-   - **Expiration:** "Never", or a long custom duration plus a calendar reminder to [rotate the key](#rotate-the-api-key). The expiration can't be changed later, and an expired key makes runs fail with HTTP 401. For keys that last 14 days or more, Anthropic emails you 7 days before they expire.
-   - **Linked account:** yourself. (Anthropic recommends service accounts for automated jobs. If you prefer, create one at https://platform.claude.com/settings/service-accounts and link the key to it.)
-3. The Console then shows the full key, which starts with `sk-ant-`, **one time only**. Copy it, paste it into the **Secret** box in the other tab, and click **Add secret**.
-
-Paste it nowhere else: not into a chat (including Claude), code, a document, an email, or a `.env` file. You don't need to keep a copy. If you lose it, delete it in the Console and create a new one.
+**Optional: Claude instead of Gemini.** Set the Variable `LLM_PROVIDER` to `anthropic` and add the Secret `ANTHROPIC_API_KEY`. That path is not used unless you set it. The default, and the one this guide describes, is Gemini.
 
 ### 6. Get a CourtListener API token
 
@@ -292,7 +264,7 @@ On the **Secrets** tab, click **New repository secret**, fill in **Name** and **
 
 | Secret | Value |
 |---|---|
-| `ANTHROPIC_API_KEY` | The Claude key (already added in step 5) |
+| `LLM_API_KEY` | The Gemini key (already added in step 5) |
 | `COURTLISTENER_API_TOKEN` | The CourtListener token (step 6) |
 | `BUTTONDOWN_API_KEY` | The Buttondown key; you'll add it in step 8 |
 
@@ -300,7 +272,7 @@ On the **Variables** tab, click **New repository variable**, fill in **Name** an
 
 | Variable | Value |
 |---|---|
-| `CLAUDE_MODEL` | `claude-sonnet-5-5` |
+| `LLM_MODEL` | `gemini-3.8-flash` (optional; this is already the default) |
 | `AUTO_SEND` | `false` |
 | `INCLUDE_COURT_OF_APPEALS` | `true` (`false` covers only the Supreme Court) |
 
@@ -344,7 +316,7 @@ Test the signup with your own address. A Buttondown page opens in a new tab, and
 
 ### 10. Do a first dry run
 
-A dry run in GitHub makes real Claude API calls (about 4 cents per opinion on Sonnet) and builds the digest for you to download. It sends nothing and doesn't create `data/processed.json`. For a free preview with placeholder summaries, see [Local development](#local-development).
+A dry run in GitHub makes real Gemini API calls (free tier) and builds the digest for you to download. It sends nothing and doesn't create `data/processed.json`. For a free preview with placeholder summaries, see [Local development](#local-development).
 
 1. Open the **Actions** tab, click **Weekly SC Advance Sheet Digest** in the left sidebar, and click **Run workflow** (above the list of runs).
 2. Leave **Branch** set to `main` and leave **dry_run** turned on (the default). Leave `lookback_days` and `max_opinions` blank.
@@ -366,7 +338,7 @@ Because `data/processed.json` doesn't exist yet, the first run covers only the m
 Each opinion's summary line looks like this (the numbers are illustrative):
 
 ```text
-SC 28355 Reid Fleming v. LG Chem Ltd.: summarized after 1 request (12,000 in / 1,500 out tokens, $0.0390, model claude-sonnet-5-5, 18.4s, request_id req_...)
+SC 28355 Reid Fleming v. LG Chem Ltd.: summarized after 1 request (12,000 in / 1,500 out tokens, $0.0000, model gemini-3.8-flash, 18.4s, request_id req_...)
 ```
 
 **Read the cost summary.** It is the last section of the log. It also appears as a table on the run's summary page (the page that opens when you click the run), followed by any warnings. An excerpt, with illustrative numbers:
@@ -374,7 +346,7 @@ SC 28355 Reid Fleming v. LG Chem Ltd.: summarized after 1 request (12,000 in / 1
 ```text
 Result:          Dry run: digest written to output/ (no email sent)
 Mode:            dry run (no email; data/processed.json unchanged)
-Model:           claude-sonnet-5-5 (effort low)
+Model:           gemini-3.8-flash (effort low)
 Items found:     3
 New this run:    3
 Summarized:      3 (0 from the cache)
@@ -382,7 +354,7 @@ API requests:    3
 Input tokens:    36,000
 Output tokens:   4,500
 Estimated cost:  $0.1170
-Prices used:     claude-sonnet-5-5: $2.00 input / $10.00 output per million tokens (verify against current Anthropic pricing)
+Prices used:     gemini-3.8-flash: $0.00 input / $0.00 output per million tokens (Gemini free-tier estimate is $0; verify current limits)
 ```
 
 **Download the digest.** On the run's summary page, under **Artifacts**, click `digest-run-N` to download it, then unzip the file and open `digest.html` in your browser:
@@ -428,7 +400,7 @@ Why these hours: the courts release opinions on Wednesday morning (now and then 
 **A normal week:**
 
 - **Wednesday, late morning or early afternoon.** The first run after CourtListener has the week's opinions summarizes them, creates the email (and sends it when `AUTO_SEND=true`), and commits `data/processed.json`. The Actions tab shows a green check.
-- **The other runs** usually end in about a minute with "No new opinions or orders since the last run. Nothing to send." They make no Claude API call and upload no artifact. If something new appeared (or a summary that failed in an earlier run now works), the run creates a second, smaller digest with just those items, labeled a supplement: its subject ends in "(supplement)", it names the week's earlier issue, and it never says the week had no opinions from a court or no rule changes.
+- **The other runs** usually end in about a minute with "No new opinions or orders since the last run. Nothing to send." They make no LLM API call and upload no artifact. If something new appeared (or a summary that failed in an earlier run now works), the run creates a second, smaller digest with just those items, labeled a supplement: its subject ends in "(supplement)", it names the week's earlier issue, and it never says the week had no opinions from a court or no rule changes.
 - A week with no new published opinions produces no email.
 - The cost is a few cents per opinion; a run that finds nothing new costs nothing (GitHub Actions minutes are free in a public repository). Runs never overlap; a run started while another is going waits its turn, then starts from the newest `data/processed.json`.
 
@@ -437,18 +409,18 @@ Why these hours: the courts release opinions on Wednesday morning (now and then 
 | Exit code | Meaning | What to do |
 |---|---|---|
 | 0 | Success, or nothing new | Nothing |
-| 1 | Failure. Nothing was emailed, and `data/processed.json` is unchanged (except that a run in which every summary failed records the failed attempts) | Fix the cause, then start a run by hand with **dry_run** off. The next scheduled run also picks the opinions up, but only those filed within `LOOKBACK_DAYS` (10) of it: if the failed run is more than a few days back, run by hand with a `lookback_days` that reaches back to the oldest opinion's filing date, plus a few days (at most 60) |
+| 1 | Failure. Nothing was emailed, and `data/processed.json` is unchanged (except that a run in which every summary failed records the failed attempts) | Fix the cause, then start a run by hand with **dry_run** off and **draft_only** left on. The next scheduled run also picks the opinions up, but only those filed within `LOOKBACK_DAYS` (10) of it: if the failed run is more than a few days back, run by hand with a `lookback_days` that reaches back to the oldest opinion's filing date, plus a few days (at most 120) |
 | 2 | The draft was created and recorded, but the test send or the `AUTO_SEND` send failed | Don't re-run (it would find nothing new). The **Result** row says which step failed. If sending failed, open the draft in Buttondown and send it from there; if only the test send failed, the email itself is fine |
 
 Common messages:
 
 | The log says | What to do |
 |---|---|
-| `ANTHROPIC_API_KEY is not set` | Add the Secret, spelled exactly ([step 5](#5-create-the-api-key)). |
-| `The Anthropic API rejected the API key (HTTP 401)` | The key expired, was disabled or deleted, or was pasted wrong. [Rotate it](#rotate-the-api-key). |
-| `does not recognize the model` | Correct the `CLAUDE_MODEL` Variable. |
-| `monthly spend limit has been reached`, or `You have reached your specified API usage limits` | The limit is on https://platform.claude.com/settings/spend-limits. [Raise it](#raise-or-lower-the-spend-limit) or wait for next month. Then run the workflow by hand with **dry_run** off and `lookback_days` set to the number of days since the first failed run plus a few (at most 60). A blank `lookback_days` looks back only 10 days, and older opinions would be skipped for good. |
-| `prepaid credit balance is too low` | Buy credits ([step 3](#3-buy-prepaid-credits-with-auto-reload-off)). Then run by hand with **dry_run** off and a `lookback_days` that covers the days since the first failed run, plus a few (at most 60); a blank one looks back only 10 days. |
+| `LLM_API_KEY is not set` | Add the Secret, spelled exactly ([step 5](#5-add-the-api-key)). |
+| `The LLM API rejected the API key` | The Gemini key is missing, revoked, or pasted wrong. Create a new one at https://aistudio.google.com/apikey and update `LLM_API_KEY`. |
+| `The LLM API rate limit stopped this run` | The free-tier limit was hit. Wait (the daily quota resets at midnight Pacific), then run by hand with **dry_run** off, **draft_only** on, and a `lookback_days` that covers the gap. |
+| `The LLM API rejected the API key` or `HTTP 401` | The key was deleted or pasted wrong. [Rotate it](#rotate-the-api-key). |
+| `does not recognize the model` | Correct the `LLM_MODEL` Variable. The default is `gemini-3.8-flash`. |
 | `CourtListener rejected the API token` | Paste the token into `COURTLISTENER_API_TOKEN` again, without the word "Token". |
 | `CourtListener is rate-limiting this API token` | Something else used up the token's hourly or daily limit. Wait an hour (or until the next day), then run by hand. The job doesn't wait out a long `Retry-After`; it stops with this message. |
 | `CourtListener's API refused the search` | CourtListener rejected the request itself (its message is quoted). Its API may have changed: see [If a source changes its format](#if-a-source-changes-its-format). |
@@ -469,17 +441,24 @@ In GitHub, set these under **Settings** > **Secrets and variables** > **Actions*
 
 | Name | Default | Set it as | What it does |
 |---|---|---|---|
-| `ANTHROPIC_API_KEY` | (none) | **Secret**, in GitHub only | Claude API key. Needed for real summaries, including dry runs in GitHub. Never on your computer; ignored in `.env`. |
+| `LLM_API_KEY` | (none) | **Secret**, in GitHub only | Gemini API key from https://aistudio.google.com/apikey. Needed for real summaries, including dry runs in GitHub. Never on your computer; ignored in `.env`. |
+| `LLM_PROVIDER` | `openai` | Variable | `openai` calls `LLM_BASE_URL` (Gemini by default). `anthropic` uses Claude and needs `ANTHROPIC_API_KEY`. |
+| `LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | Variable | OpenAI-compatible chat endpoint. The job posts to `{base}/chat/completions`. |
+| `LLM_MODEL` | `gemini-3.8-flash` | Variable | A current free-tier Gemini model with a long context window. |
+| `LLM_REASONING_EFFORT` | `low` | Variable | `low`, `medium`, `high`, `xhigh`, `minimal`, or `off` (omit the parameter). |
+| `LLM_MIN_INTERVAL_SECONDS` | `6` (0–120) | Variable | Pause between summary requests, so a free-tier rate limit is not hit. |
+| `ANTHROPIC_API_KEY` | (none) | **Secret**, in GitHub only | Used only when `LLM_PROVIDER=anthropic`. Ignored in `.env`. |
 | `BUTTONDOWN_API_KEY` | (none) | **Secret** | Needed to create the email; dry runs don't need it. Ignored in `.env`. |
 | `COURTLISTENER_API_TOKEN` | (none: public feeds) | **Secret** | Complete results from CourtListener's search API. |
-| `CLAUDE_MODEL` | `claude-sonnet-5-5` | Variable | `claude-haiku-5-5` is the low-cost fallback. A model not listed in `MODEL_PROFILES` in `src/config.py` gets neither `SUMMARY_EFFORT` nor the refusal fallback (the log warns). |
-| `SUMMARY_EFFORT` | `low` | Variable | `low`, `medium`, `high`, `xhigh`, or `max`. More effort means more reasoning tokens, billed as output. Sent only to models whose profile allows it. |
+| `CLAUDE_MODEL` | `claude-sonnet-5-5` | Variable | Used only when `LLM_PROVIDER=anthropic`. |
+| `SUMMARY_EFFORT` | `low` | Variable | Used only when `LLM_PROVIDER=anthropic`. |
 | `AUTO_SEND` | `false` | Variable | `true` sends each new draft to subscribers right away. |
 | `INCLUDE_SUPREME_COURT` | `true` | Variable | Cover Supreme Court opinions. |
 | `INCLUDE_COURT_OF_APPEALS` | `true` | Variable | Cover Court of Appeals opinions. |
 | `INCLUDE_ORDERS` | `true` | Variable | Supreme Court orders and rule amendments. Has an effect only with `SOURCE=sccourts`. |
 | `SOURCE` | `courtlistener` | Variable | `sccourts` only with the court's permission ([why](#data-sources)). |
-| `LOOKBACK_DAYS` | `10` (1–60) | Variable, or `lookback_days` on a manual run | How many days back each run looks. |
+| `LOOKBACK_DAYS` | `10` (1–120) | Variable, or `lookback_days` on a manual run | How many days back each run looks. |
+| `FORCE_INCLUDE` | (none) | `force_include` on a manual run | Opinion numbers to fetch even when they are older than `LOOKBACK_DAYS`, for example `28353`. Opinions already in `data/processed.json` are not emailed again. |
 | `MAX_OPINIONS_PER_RUN` | `25` (1–200) | Variable, or `max_opinions` on a manual run | Most items summarized per run; any others are listed without summaries. |
 | `MAX_INPUT_TOKENS_PER_OPINION` | `30000` (2,000–150,000) | Variable | Longer opinions are shortened to about this many tokens. |
 | `MAX_OUTPUT_TOKENS` | `4000` (1,000–16,000) | Variable | `max_tokens` for each request. |
@@ -502,14 +481,32 @@ In GitHub, set these under **Settings** > **Secrets and variables** > **Actions*
 | Input | Default | Effect |
 |---|---|---|
 | `dry_run` | on | Build the digest and upload it as an artifact; no email; `data/processed.json` unchanged. Turn it off for a real run. |
-| `lookback_days` | blank (the setting, or 10) | Look further back, for this run only (1–60). |
+| `draft_only` | on | Forces `AUTO_SEND` off, so a real run creates a Buttondown draft and never sends. Leave this checked unless you intend to send. |
+| `lookback_days` | blank (the setting, or 10) | Look further back, for this run only (1–120). |
 | `max_opinions` | blank (the setting, or 25) | A different cap, for this run only (1–200). |
+| `force_include` | blank | Opinion numbers to include even if they are older than `lookback_days`, for example `28353`. Already-processed opinions are not emailed again. |
+
+### Catch-up digest after the November 18, 2026 issue
+
+The last digest that went out covered opinions filed on November 18, 2026. Scheduled runs after that failed before any email was created, so those opinions are not in `data/processed.json`. SC 28353, *In the Matter of Jason F. Taylor* (filed October 21, 2026), was never emailed either. Do this once, after `LLM_API_KEY` is saved and this change is on the default branch. It creates a Buttondown **draft**. It does not send.
+
+1. Actions tab > **Weekly SC Advance Sheet Digest** > **Run workflow**.
+2. Set the inputs:
+   - **dry_run:** off (uncheck it). A dry run does not create the Buttondown draft.
+   - **draft_only:** on (leave it checked). This forces `AUTO_SEND` off.
+   - **lookback_days:** `90`. From a run in December 2026 or early January 2027, that window includes October 21 and everything filed since the November 18 digest.
+   - **force_include:** `28353`. If the run is later and October 21 has fallen outside 90 days, this still searches the last 120 days for that opinion number. It does not re-send anything already recorded in `data/processed.json`.
+   - **max_opinions:** `200`, so the catch-up is one draft rather than a list of untitled overflow.
+3. Run it. Open the run when it finishes. The summary should say a draft was created, and **Exit code** should be 0.
+4. In Buttondown, open the new draft and read it before you send it yourself. Do not turn on `AUTO_SEND` for this run.
+
+SC 28355, *Reid Fleming v. LG Chem Ltd.*, was refiled on December 16, 2026. You do not list it in `force_include`. If CourtListener's filing date for that opinion is later than the November 12 date already recorded, the usual refile rule includes the new version. If the recorded filing date is not earlier, it stays processed and is not sent again.
 
 ## Local development
 
 Run every command from the project folder (the one that contains this guide). You need Python 3.12 or newer.
 
-**Local runs never need `ANTHROPIC_API_KEY`.** The tests use saved pages and fake API clients, and the local preview uses placeholder summaries. Real summaries are made only in GitHub Actions.
+**Local runs never need `LLM_API_KEY`.** The tests use saved pages and fake API clients, and the local preview uses placeholder summaries. Real summaries are made only in GitHub Actions.
 
 ### Windows (PowerShell)
 
@@ -552,11 +549,11 @@ In the rest of this guide, `python` means the project's Python: `.\.venv\Scripts
 `python -m src.main --dry-run --mock-llm`:
 
 - reads CourtListener (it needs an internet connection; without a token in `.env`, it uses the public feeds), downloads and reads the opinion PDFs, and builds a real digest;
-- writes placeholder summaries instead of calling Claude. Each takeaway begins "[MOCK SUMMARY — no API call was made]", and the email carries a mock banner;
+- writes placeholder summaries instead of calling Gemini. Each takeaway begins "[MOCK SUMMARY — no API call was made]", and the email carries a mock banner;
 - writes `digest.md`, `digest.html`, `digest.json`, `run_summary.json`, and `texts/` to the `output/` folder;
 - never emails and never touches `data/processed.json`. (`--mock-llm` alone also forces a dry run.)
 
-Its run summary includes **Estimated cost with the API**: what the same items would cost on the configured model. If nothing turns up, look further back with `--lookback-days 14`. To pretend it is another day, add `--today 2026-11-16`. A local run without `--mock-llm` stops at once with "ANTHROPIC_API_KEY is not set", by design. Don't use `--source sccourts` locally unless you have the court's permission: it contacts sccourts.org.
+Its run summary includes **Estimated cost with the API**: what the same items would cost on the configured model. If nothing turns up, look further back with `--lookback-days 14`. To pretend it is another day, add `--today 2026-11-16`. A local run without `--mock-llm` stops at once with "LLM_API_KEY is not set", by design. Don't use `--source sccourts` locally unless you have the court's permission: it contacts sccourts.org.
 
 | Option | Effect |
 |---|---|
@@ -572,7 +569,7 @@ Its run summary includes **Estimated cost with the API**: what the same items wo
 
 `python -m src.main --help` prints the same list. Exit codes: 0 means success or nothing new; 1 means failure (nothing emailed; the state file is unchanged, except that a run in which every summary failed records the failed attempts); 2 means the draft was created and recorded but the test send or `AUTO_SEND` failed.
 
-**Optional local settings.** Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell, `cp .env.example .env` elsewhere) to change settings for local runs, for example to add your CourtListener token for complete local results. Git ignores `.env`, so it is never committed. Never put `ANTHROPIC_API_KEY` or `BUTTONDOWN_API_KEY` in it; the program ignores both there. `DRY_RUN` and `MOCK_LLM` are read from the command line or the shell, not from `.env`.
+**Optional local settings.** Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell, `cp .env.example .env` elsewhere) to change settings for local runs, for example to add your CourtListener token for complete local results. Git ignores `.env`, so it is never committed. Never put `LLM_API_KEY`, `ANTHROPIC_API_KEY`, or `BUTTONDOWN_API_KEY` in it; the program ignores them there. `DRY_RUN` and `MOCK_LLM` are read from the command line or the shell, not from `.env`.
 
 **Tests.** `python -m pytest -q` runs the whole suite. It never touches the network and needs no keys: it uses saved copies of real pages in `tests/fixtures/` and fake API clients. On GitHub, the **Tests** workflow runs the suite on every push and pull request (a push that changes only `docs/`, Markdown files, or `data/processed.json` is skipped).
 
@@ -590,7 +587,8 @@ src/scrape.py                   Chooses the source and filters by date
 src/sources/courtlistener.py    CourtListener API and public feeds (the default source)
 src/sources/sccourts.py         sccourts.org reader (only with SOURCE=sccourts)
 src/extract.py                  PDF text, the opinion header, shortening long opinions
-src/summarize.py                Claude prompt and schema, retries, the summary cache, the mock
+src/summarize.py                Summary prompt and schema, the Claude path, the summary cache, the mock
+src/llm_summarizer.py           OpenAI-compatible summarizer (Gemini by default)
 src/digest.py                   Builds the email (Markdown) and its HTML preview
 src/send.py                     Buttondown: create the draft, send it, send a test
 src/state.py                    Reads and writes data/processed.json
@@ -618,30 +616,30 @@ requirements-dev.txt            The same, plus the test tools
 
 ### Pause the job
 
-Actions tab > **Weekly SC Advance Sheet Digest** > **...** ("Show workflow options") > **Disable workflow**. To resume: the same place > **Enable workflow**. A disabled workflow doesn't run at all. After a long pause, catch up with a manual run (**dry_run** off) whose `lookback_days` covers the gap, up to 60 days. A long gap can hold more opinions than the 25-item cap; set `max_opinions` higher (each opinion takes about 20 seconds, and the job may run for up to 2 hours) or let the extra ones be listed without summaries. If a large run still times out, run it again: summaries it already paid for come from the cache. To keep the job running but stop automatic sending, set `AUTO_SEND` to `false` instead.
+Actions tab > **Weekly SC Advance Sheet Digest** > **...** ("Show workflow options") > **Disable workflow**. To resume: the same place > **Enable workflow**. A disabled workflow doesn't run at all. After a long pause, catch up with a manual run (**dry_run** off, **draft_only** on) whose `lookback_days` covers the gap, up to 120 days. A long gap can hold more opinions than the 25-item cap; set `max_opinions` higher (each opinion takes about 20 seconds, and the job may run for up to 2 hours) or let the extra ones be listed without summaries. If a large run still times out, run it again: summaries it already paid for come from the cache. To keep the job running but stop automatic sending, set `AUTO_SEND` to `false` instead.
 
 ### Change the model
 
-Edit the Variable `CLAUDE_MODEL`: `claude-haiku-5-5` for the low-cost fallback, or `claude-sonnet-5-5` for the default. Try a change with a dry run first, and check that its run summary shows **API requests** of 1 or more: a dry run with nothing new to summarize (or with every summary from the cache) makes no API call, so it proves nothing about the model name. A wrong model name stops the run before any email ("does not recognize the model"). Cached summaries belong to the model that wrote them, so a dry run made with the old model doesn't carry over to a real run with the new one. A model with no prices in `src/config.py` works, but its estimated cost shows as "unknown"; add its prices to `MODEL_PRICING`. A model not listed in `MODEL_PROFILES` gets neither `SUMMARY_EFFORT` nor the refusal fallback: the API's default effort applies (often "high", which costs more), the log warns, and the run summary shows the effort as "API default". Add the model to `MODEL_PROFILES` if it supports them.
+Edit the Variable `LLM_MODEL`, for example to another current free-tier Gemini id. Try a change with a dry run first, and check that its run summary shows **API requests** of 1 or more: a dry run with nothing new to summarize (or with every summary from the cache) makes no API call, so it proves nothing about the model name. A wrong model name stops the run before any email ("does not recognize the model"). Cached summaries belong to the model that wrote them, so a dry run made with the old model doesn't carry over to a real run with the new one. A model with no prices in `src/config.py` works, but its estimated cost shows as "unknown"; add its prices to `MODEL_PRICING` if you want a dollar figure. The default model's estimate is $0 because it is on the free tier.
 
 ### Raise or lower the spend limit
 
-Go to https://platform.claude.com/settings/spend-limits and click **Adjust limit** next to "Monthly spend limit". The workspace's email alert is on the same page. If a run failed because the limit was reached, raise the limit, then run the workflow by hand with **dry_run** off and `lookback_days` set to the number of days since the first failed run plus a few (at most 60): nothing was recorded, so the same opinions are still waiting, but a blank `lookback_days` looks back only 10 days and older opinions would be skipped for good. To add credits, click **Buy credits** on https://platform.claude.com/settings/billing, and leave auto-reload off.
+The default path is Gemini's free tier, which has no prepaid balance to raise. If a run stops because of HTTP 429, wait for the quota to reset (midnight Pacific for the daily limit) and run again with a `lookback_days` that covers the gap (at most 120). If you later enable billing in Google AI Studio, the free-tier estimate in the log stays $0; check AI Studio for what was actually billed.
 
 ### Rotate the API key
 
-Rotate before the key expires, or right away if it was exposed. For an exposed key, delete it in the Console first.
+Rotate right away if the key was exposed. Delete the old key in Google AI Studio first.
 
-1. In the Console, go to https://platform.claude.com/settings/keys > **Create key**. Use the `sc-advance-sheet-digest` workspace and a new name, such as `sc-advance-sheet-github-2027`.
-2. In GitHub, go to **Settings** > **Secrets and variables** > **Actions** > **Secrets** tab, open `ANTHROPIC_API_KEY`, paste the new key as its value, and save.
+1. Open https://aistudio.google.com/apikey and create a new key.
+2. In GitHub, go to **Settings** > **Secrets and variables** > **Actions** > **Secrets** tab, open `LLM_API_KEY`, paste the new key as its value, and save.
 3. Run the workflow with **dry_run** on and look at the run summary. The new key was used only if **API requests** is 1 or more. If it is 0 (nothing new to summarize, or every summary came from the cache), the key hasn't been tested yet: keep the old key enabled until a later run with **API requests** of 1 or more succeeds.
-4. Back on the Console's API keys page, **Disable** the old key (this can be undone) or **Delete** it (permanent).
+4. In Google AI Studio, delete the old key.
 
 The same pattern works for `COURTLISTENER_API_TOKEN` (every run, dry or not, uses it for its search) and for `BUTTONDOWN_API_KEY` (new key at https://buttondown.com/keys), with one difference: a dry run never contacts Buttondown, so keep the old Buttondown key until the next real run has created a draft. For an exposed key, delete it first anyway and watch that next run.
 
 ### If a source changes its format
 
-If CourtListener or sccourts.org changes its pages or its API, the parser usually can't read them, and the run fails with a clear error, such as "CourtListener's Supreme Court feed is not an Atom feed (...). CourtListener may have changed it.", "CourtListener's search for published opinions returned 3 result(s), but none could be read as a published South Carolina opinion (...)", or "... sccourts.org may have been redesigned ...". Nothing is emailed and `data/processed.json` is unchanged, so no opinion is lost: once the parser is fixed, a run whose `lookback_days` reaches back far enough (60 days at most) picks them up.
+If CourtListener or sccourts.org changes its pages or its API, the parser usually can't read them, and the run fails with a clear error, such as "CourtListener's Supreme Court feed is not an Atom feed (...). CourtListener may have changed it.", "CourtListener's search for published opinions returned 3 result(s), but none could be read as a published South Carolina opinion (...)", or "... sccourts.org may have been redesigned ...". Nothing is emailed and `data/processed.json` is unchanged, so no opinion is lost: once the parser is fixed, a run whose `lookback_days` reaches back far enough (120 days at most) picks them up.
 
 A smaller change can still slip through as a green run: a warning such as "N CourtListener search result(s) could not be read and were skipped", or a run that reports "Items found: 0" in a week when the court did publish opinions. If no draft arrives in a normal week, open the run's summary page and check its warnings and **Items found**.
 
@@ -686,5 +684,5 @@ Related:
 
 - The summaries are written by an AI model from the text of each opinion and may contain errors or omissions. Opinions can be revised, withdrawn, or reheard after they are published.
 - Nothing in the digest or on the signup site creates an attorney-client relationship.
-- SC Advance Sheet Digest is an independent publication. It is not affiliated with or endorsed by the South Carolina Judicial Branch and is not the Judicial Branch's official Advance Sheets; official opinions are at https://www.sccourts.org/. It is likewise not affiliated with or endorsed by Free Law Project (CourtListener), Anthropic, or Buttondown.
+- SC Advance Sheet Digest is an independent publication. It is not affiliated with or endorsed by the South Carolina Judicial Branch and is not the Judicial Branch's official Advance Sheets; official opinions are at https://www.sccourts.org/. It is likewise not affiliated with or endorsed by Free Law Project (CourtListener), Google, or Buttondown.
 - You publish what this software produces. Review the drafts, especially before you turn on `AUTO_SEND`.

@@ -7,7 +7,7 @@ on:
     # still start a run a few minutes late. CourtListener usually stores the week's opinions, both
     # courts in the same pass, between about 10:15 AM and 12:30 PM Eastern on release day, so the
     # first run after that creates the email and later runs pick up late postings. A run that finds
-    # nothing new ends in about a minute: no Claude API call, no email, no commit, no artifact.
+    # nothing new ends in about a minute: no LLM API call, no email, no commit, no artifact.
     - cron: "17 11-21 * * 3,4"
       timezone: "America/New_York"
   workflow_dispatch:
@@ -16,13 +16,22 @@ on:
         description: "Dry run: build the digest and upload it as an artifact, but send no email and leave data/processed.json unchanged"
         type: boolean
         default: true
+      draft_only:
+        description: "Draft only: force AUTO_SEND off so a real run creates a Buttondown draft and never sends. Leave this checked."
+        type: boolean
+        default: true
       lookback_days:
-        description: "Optional: how many days back to look for opinions (blank = setting or default 10)"
+        description: "How many days back to look (blank = setting or 10; 1-120). Catch-up since Nov 18, 2026, including SC 28353 (Oct 21): 90"
         type: string
         required: false
         default: ""
       max_opinions:
-        description: "Optional: maximum opinions to summarize this run (blank = setting or default 25)"
+        description: "Maximum opinions to summarize (blank = setting or 25; up to 200). Catch-up: 200"
+        type: string
+        required: false
+        default: ""
+      force_include:
+        description: "Opinion numbers to include even if older than lookback_days, for example 28353. Already-processed opinions are not emailed again."
         type: string
         required: false
         default: ""
@@ -71,15 +80,27 @@ jobs:
         id: digest
         env:
           # Secrets: these never appear in the log.
+          # LLM_API_KEY is a Gemini API key (https://aistudio.google.com/apikey). ANTHROPIC_API_KEY is used
+          # only when LLM_PROVIDER=anthropic.
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
           COURTLISTENER_API_TOKEN: ${{ secrets.COURTLISTENER_API_TOKEN }}
           # Settings: read from a repository Variable if one exists, otherwise from a Secret of the same name.
           # (Variables are better for non-secret settings: GitHub hides every occurrence of a secret's value
           # in the log, so a secret AUTO_SEND=false would turn every "false" in the log into ***.)
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || secrets.LLM_PROVIDER }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL || secrets.LLM_MODEL }}
+          LLM_REASONING_EFFORT: ${{ vars.LLM_REASONING_EFFORT || secrets.LLM_REASONING_EFFORT }}
+          LLM_MIN_INTERVAL_SECONDS: ${{ vars.LLM_MIN_INTERVAL_SECONDS || secrets.LLM_MIN_INTERVAL_SECONDS }}
           CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || secrets.CLAUDE_MODEL }}
           SUMMARY_EFFORT: ${{ vars.SUMMARY_EFFORT || secrets.SUMMARY_EFFORT }}
-          AUTO_SEND: ${{ vars.AUTO_SEND || secrets.AUTO_SEND }}
+          # A manual run with "Draft only" checked forces AUTO_SEND off, even if the variable is true.
+          # A scheduled run ignores that input and uses the variable (default off: drafts, not sends).
+          AUTO_SEND: ${{ github.event_name == 'workflow_dispatch' && inputs.draft_only && 'false' || vars.AUTO_SEND || secrets.AUTO_SEND }}
+          DRAFT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.draft_only && 'true' || 'false' }}
+          FORCE_INCLUDE: ${{ github.event_name == 'workflow_dispatch' && inputs.force_include || '' }}
           INCLUDE_SUPREME_COURT: ${{ vars.INCLUDE_SUPREME_COURT || secrets.INCLUDE_SUPREME_COURT }}
           INCLUDE_COURT_OF_APPEALS: ${{ vars.INCLUDE_COURT_OF_APPEALS || secrets.INCLUDE_COURT_OF_APPEALS }}
           INCLUDE_ORDERS: ${{ vars.INCLUDE_ORDERS || secrets.INCLUDE_ORDERS }}
@@ -92,6 +113,7 @@ jobs:
           CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL || secrets.CONTACT_EMAIL }}
           BUTTONDOWN_TEST_RECIPIENTS: ${{ vars.BUTTONDOWN_TEST_RECIPIENTS || secrets.BUTTONDOWN_TEST_RECIPIENTS }}
           # Manual runs default to a dry run; scheduled runs are real runs.
+          # The catch-up is a real run (dry_run off) with draft_only left on, so it creates a draft and does not send.
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
           PYTHONUTF8: "1"
         run: python -m src.main
