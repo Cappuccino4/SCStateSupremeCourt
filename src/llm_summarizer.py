@@ -53,12 +53,14 @@ from .summarize import (
 
 log = logging.getLogger(__name__)
 
-# How many times one request is sent after an HTTP 429 before the run stops.
-# The waits are 2s, 4s, 8s, and 16s when the server does not say how long to wait.
-MAX_RATE_LIMIT_RETRIES = 4
-RATE_LIMIT_BACKOFF_SECONDS = 2.0
+# One request is tried again this many times after a 429, 5xx, timeout, or connection error.
+# The waits are about 5s, 15s, 30s, and 60s when the server does not say how long to wait.
+# These retries happen inside one item attempt, so they do not use up the per-opinion retry.
+MAX_TRANSIENT_RETRIES = 4
+TRANSIENT_BACKOFF_SECONDS = (5.0, 15.0, 30.0, 60.0)
+TRANSIENT_STATUSES = frozenset({429, 500, 502, 503, 504})
 MAX_RETRY_AFTER_SECONDS = 60.0  # a longer Retry-After is a daily quota, not a brief pause
-REQUEST_TIMEOUT = (10.0, 180.0)  # (connect, read); a long opinion can take a while to summarize
+REQUEST_TIMEOUT = (10.0, 90.0)  # (connect, read). A healthy summary finishes well inside 90s.
 
 _JSON_OBJECT_FORMAT: dict[str, Any] = {"type": "json_object"}
 
@@ -73,6 +75,10 @@ class _CallFailed(Exception):
     def __init__(self, attempt: _Attempt) -> None:
         super().__init__(attempt.reason or attempt.error or "")
         self.attempt = attempt
+
+
+class _TransientExhausted(_CallFailed):
+    """The transport retries for one model are used up. Another model may still be tried."""
 
 
 def chat_completions_url(base_url: str) -> str:
@@ -311,62 +317,109 @@ class OpenAICompatibleSummarizer:
         return self._from_ok(response, max_tokens)
 
     def _post(self, body: dict[str, Any]) -> requests.Response:
-        """POST one chat completion, retrying HTTP 429. Raises FatalAPIError or _CallFailed."""
+        """POST one chat completion.
+
+        HTTP 429, 500, 502, 503, 504, timeouts, and connection errors are retried here,
+        with backoff, and those retries do not count as another attempt on the opinion.
+        When they are exhausted and ``LLM_FALLBACK_MODEL`` is set, the same retries run
+        once against that model. A 429 that will not clear during this run stops the run.
+        """
+        models = [str(body.get("model") or self.model)]
+        fallback = (self.settings.llm_fallback_model or "").strip()
+        if fallback and fallback != models[0]:
+            models.append(fallback)
+        exhausted: _TransientExhausted | None = None
+        for index, model in enumerate(models):
+            attempt_body = dict(body)
+            attempt_body["model"] = model
+            if index:
+                log.warning(
+                    "The model %s did not answer after %d retries. Trying fallback model %s.",
+                    models[0],
+                    MAX_TRANSIENT_RETRIES,
+                    model,
+                )
+            try:
+                return self._post_with_retries(attempt_body)
+            except _TransientExhausted as exc:
+                exhausted = exc
+        assert exhausted is not None
+        raise _CallFailed(exhausted.attempt) from exhausted
+
+    def _post_with_retries(self, body: dict[str, Any]) -> requests.Response:
         url = chat_completions_url(self.settings.llm_base_url)
         key = self.settings.llm_api_key or ""
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "Accept": "application/json"}
-        last: requests.Response | None = None
-        for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
+        last_attempt: _Attempt | None = None
+        for attempt in range(MAX_TRANSIENT_RETRIES + 1):
             self._pace()
             try:
                 response = self._session.post(url, json=body, headers=headers, timeout=REQUEST_TIMEOUT)
-            except requests.Timeout as exc:
+            except (requests.Timeout, requests.ConnectionError) as exc:
                 self._mark_request()
-                raise _CallFailed(
-                    _Attempt(
-                        usage=Usage(requests=1),
-                        error=ERR_UNAVAILABLE,
-                        reason=f"the request timed out ({type(exc).__name__})",
-                        retry=True,
-                    )
-                ) from exc
+                last_attempt = _Attempt(
+                    usage=Usage(requests=attempt + 1),
+                    error=ERR_UNAVAILABLE,
+                    reason=f"the request failed ({type(exc).__name__}: {_redact(str(exc), key)})",
+                    retry=False,
+                )
+                if attempt == MAX_TRANSIENT_RETRIES:
+                    raise _TransientExhausted(last_attempt) from exc
+                self._wait_for_transient(attempt, None, type(exc).__name__)
+                continue
             except requests.RequestException as exc:
                 self._mark_request()
                 raise _CallFailed(
                     _Attempt(
-                        usage=Usage(requests=1),
+                        usage=Usage(requests=attempt + 1),
                         error=ERR_UNAVAILABLE,
                         reason=f"could not reach the API ({_redact(str(exc), key)})",
-                        retry=True,
+                        retry=False,
                     )
                 ) from exc
             self._mark_request()
-            last = response
-            if response.status_code != 429:
+            if response.status_code not in TRANSIENT_STATUSES:
                 return response
             wait = _retry_after_seconds(response)
-            if wait is not None and wait > MAX_RETRY_AFTER_SECONDS:
+            if response.status_code == 429 and wait is not None and wait > MAX_RETRY_AFTER_SECONDS:
                 self._rate_limit_fatal(response, wait=wait)
-            if attempt == MAX_RATE_LIMIT_RETRIES:
-                self._rate_limit_fatal(response, wait=wait)
-            pause = wait if wait is not None and wait >= 0 else RATE_LIMIT_BACKOFF_SECONDS * (2**attempt)
-            log.warning(
-                "The API rate-limited the request (HTTP 429). Waiting %.0f s before retry %d of %d.",
-                pause,
-                attempt + 1,
-                MAX_RATE_LIMIT_RETRIES,
-            )
-            self._sleep(pause)
-            self._last_request_at = self._clock()
-        assert last is not None  # the loop either returns, raises, or sets last
-        return last
+            if attempt == MAX_TRANSIENT_RETRIES:
+                if response.status_code == 429:
+                    self._rate_limit_fatal(response, wait=wait)
+                detail = _error_message(response, key)
+                raise _TransientExhausted(
+                    _Attempt(
+                        usage=Usage(requests=attempt + 1),
+                        request_id=_request_id(response),
+                        error=ERR_UNAVAILABLE,
+                        reason=f"the API returned HTTP {response.status_code} ({detail or 'no detail'}) "
+                        f"after {MAX_TRANSIENT_RETRIES} retries",
+                        retry=False,
+                    )
+                )
+            self._wait_for_transient(attempt, wait, f"HTTP {response.status_code}")
+        raise AssertionError("transient retry loop exited without a response")
+
+    def _wait_for_transient(self, attempt: int, retry_after: float | None, reason: str) -> None:
+        pause = TRANSIENT_BACKOFF_SECONDS[min(attempt, len(TRANSIENT_BACKOFF_SECONDS) - 1)]
+        if retry_after is not None and 0 <= retry_after <= MAX_RETRY_AFTER_SECONDS:
+            pause = retry_after
+        log.warning(
+            "The API did not answer (%s). Waiting %.0f s before retry %d of %d.",
+            reason,
+            pause,
+            attempt + 1,
+            MAX_TRANSIENT_RETRIES,
+        )
+        self._sleep(pause)
+        self._last_request_at = self._clock()
 
     def _rate_limit_fatal(self, response: requests.Response, *, wait: float | None) -> None:
         detail = _error_message(response, self.settings.llm_api_key)
         if wait is not None and wait > MAX_RETRY_AFTER_SECONDS:
             why = f"it asked to wait {wait:.0f} s, longer than this run will pause"
         else:
-            why = f"it was still limiting requests after {MAX_RATE_LIMIT_RETRIES} retries"
+            why = f"it was still limiting requests after {MAX_TRANSIENT_RETRIES} retries"
         raise FatalAPIError(
             "The LLM API rate limit stopped this run (HTTP 429"
             + (f": {detail}" if detail else "")
@@ -424,12 +477,13 @@ class OpenAICompatibleSummarizer:
                 reason=f"the document was too long for the model (HTTP {status}: {detail})",
             )
         if status >= 500:
+            # Transport retries already ran inside _post. Do not spend the opinion's other attempt.
             return _Attempt(
                 usage=spent,
                 request_id=request_id,
                 error=ERR_UNAVAILABLE,
                 reason=f"the API returned HTTP {status} ({detail or 'no detail'})",
-                retry=True,
+                retry=False,
             )
         return _Attempt(
             usage=spent,

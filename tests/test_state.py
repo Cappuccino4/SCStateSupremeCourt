@@ -118,8 +118,15 @@ def record_ok(state: State, item: Item, now: datetime = NOW, subject: str = SUBJ
     state.record_result(ok(item), digest_subject=subject, email_id=email_id, now=now)
 
 
-def record_failed(state: State, item: Item, now: datetime = NOW, subject: str = SUBJECT, email_id: str = "em-1"):
-    state.record_result(failed(item), digest_subject=subject, email_id=email_id, now=now)
+def record_failed(
+    state: State,
+    item: Item,
+    now: datetime = NOW,
+    subject: str = SUBJECT,
+    email_id: str = "em-1",
+    error: str = "the AI service was unavailable",
+):
+    state.record_result(failed(item, error), digest_subject=subject, email_id=email_id, now=now)
 
 
 def record_listed(state: State, item: Item, now: datetime = NOW, subject: str = SUBJECT, email_id: str = "em-1"):
@@ -506,9 +513,21 @@ def test_is_new_after_listed_only():
 def test_is_new_after_failures_respects_max_attempts(failures, max_attempts, expected):
     state = State("unused.json")
     for n in range(failures):
-        record_failed(state, opinion(), now=NOW + timedelta(days=n))
+        record_failed(
+            state, opinion(), now=NOW + timedelta(days=n), error="the AI response was not valid"
+        )
     assert state.attempts(opinion()) == failures
     assert state.is_new(opinion(), max_attempts=max_attempts) is expected
+
+
+def test_an_outage_is_retried_for_longer_than_a_bad_document():
+    state = State("unused.json")
+    for n in range(2):
+        record_failed(state, opinion(), now=NOW + timedelta(days=n))  # the AI service was unavailable
+    assert state.is_new(opinion(), max_attempts=2)
+    for n in range(6):
+        record_failed(state, opinion(), now=NOW + timedelta(days=n + 2))
+    assert not state.is_new(opinion(), max_attempts=2)
 
 
 def test_unknown_status_counts_as_processed(state_path, caplog):
@@ -538,8 +557,8 @@ def test_refiled_opinion_is_new_again(record):
 
 def test_refiled_opinion_gets_fresh_attempts():
     state = State("unused.json")
-    record_failed(state, opinion())
-    record_failed(state, opinion(), now=LATER)
+    record_failed(state, opinion(), error="the AI response was not valid")
+    record_failed(state, opinion(), now=LATER, error="the AI response was not valid")
     assert not state.is_new(opinion(), max_attempts=2)  # gave up on the original version
 
     refiled = opinion(filed=date(2026, 11, 19))
@@ -557,8 +576,10 @@ def test_refiled_opinion_gets_fresh_attempts():
 
 def test_recorded_filing_date_never_moves_backwards():
     state = State("unused.json")
-    record_failed(state, opinion(filed=date(2026, 11, 19)))
-    record_failed(state, opinion(filed=date(2026, 11, 12)), now=LATER)  # an older copy of the same opinion
+    record_failed(state, opinion(filed=date(2026, 11, 19)), error="the AI response was not valid")
+    record_failed(
+        state, opinion(filed=date(2026, 11, 12)), now=LATER, error="the AI response was not valid"
+    )  # an older copy of the same opinion
     assert state.lookup(opinion())["filed_date"] == "2026-11-19"
     assert not state.is_new(opinion(filed=date(2026, 11, 19)), max_attempts=2)
 

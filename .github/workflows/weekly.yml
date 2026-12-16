@@ -17,7 +17,7 @@ on:
         type: boolean
         default: true
       draft_only:
-        description: "Draft only: force AUTO_SEND off so a real run creates a Buttondown draft and never sends. Leave this checked."
+        description: "Draft only: leave checked to create a Buttondown draft and never send. Uncheck it, and turn dry_run off, to send the email to subscribers."
         type: boolean
         default: true
       lookback_days:
@@ -92,13 +92,14 @@ jobs:
           LLM_PROVIDER: ${{ vars.LLM_PROVIDER || secrets.LLM_PROVIDER }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL || secrets.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL || secrets.LLM_MODEL }}
+          LLM_FALLBACK_MODEL: ${{ vars.LLM_FALLBACK_MODEL || secrets.LLM_FALLBACK_MODEL }}
           LLM_REASONING_EFFORT: ${{ vars.LLM_REASONING_EFFORT || secrets.LLM_REASONING_EFFORT }}
           LLM_MIN_INTERVAL_SECONDS: ${{ vars.LLM_MIN_INTERVAL_SECONDS || secrets.LLM_MIN_INTERVAL_SECONDS }}
           CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || secrets.CLAUDE_MODEL }}
           SUMMARY_EFFORT: ${{ vars.SUMMARY_EFFORT || secrets.SUMMARY_EFFORT }}
-          # A manual run with "Draft only" checked forces AUTO_SEND off, even if the variable is true.
-          # A scheduled run ignores that input and uses the variable (default off: drafts, not sends).
-          AUTO_SEND: ${{ github.event_name == 'workflow_dispatch' && inputs.draft_only && 'false' || vars.AUTO_SEND || secrets.AUTO_SEND }}
+          # Draft only checked: never send. Draft only unchecked on a manual run: send.
+          # A scheduled run ignores that input and uses the AUTO_SEND variable (default off: a draft).
+          AUTO_SEND: ${{ github.event_name == 'workflow_dispatch' && (inputs.draft_only && 'false' || 'true') || vars.AUTO_SEND || secrets.AUTO_SEND }}
           DRAFT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.draft_only && 'true' || 'false' }}
           FORCE_INCLUDE: ${{ github.event_name == 'workflow_dispatch' && inputs.force_include || '' }}
           INCLUDE_SUPREME_COURT: ${{ vars.INCLUDE_SUPREME_COURT || secrets.INCLUDE_SUPREME_COURT }}

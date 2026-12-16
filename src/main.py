@@ -470,6 +470,7 @@ class _Run:
         self.first_run = False  # data/processed.json had no items when the run started
         self.first_run_left_out: list[Item] = []  # recorded as skipped once the first digest exists
         self.owed_keys: set[str] = set()  # earlier failures this digest lists without a new attempt
+        self._pending_failures: list[SummaryResult] = []  # no summary: kept out of a sent email
 
     # ----------------------------------------------------------------- steps
 
@@ -553,7 +554,31 @@ class _Run:
         if results and not any(r.ok for r in results):
             return self._all_failed(results, overflow)
 
-        owed = self._owed_results(results, overflow)
+        # A sent email contains only opinions that have a summary. Failures and overflow stay
+        # pending for a later run. A draft may still list them, with a note that they will not be sent.
+        self._pending_failures: list[SummaryResult] = []
+        sending = settings.auto_send and not self.dry_run
+        if sending:
+            self._pending_failures = [result for result in results if not result.ok]
+            results = [result for result in results if result.ok]
+            if overflow:
+                log.warning(
+                    "%d item(s) over the cap have no summary, so they are left out of the email and will be "
+                    "tried on a later run: %s",
+                    len(overflow),
+                    "; ".join(item.label for item in overflow),
+                )
+            if self._pending_failures:
+                log.warning(
+                    "%d opinion(s) have no summary, so they are left out of the email and will be tried on a "
+                    "later run: %s",
+                    len(self._pending_failures),
+                    "; ".join(result.item.label for result in self._pending_failures),
+                )
+            overflow = []
+            if not results:
+                return self._all_failed(self._pending_failures, [])
+        owed = [] if sending else self._owed_results(results, overflow)
         self.report.owed = owed
         results = results + owed
         digest = self._build_digest(found, results, overflow)
@@ -898,6 +923,7 @@ class _Run:
             source=found.source,
             supplement_to=supplement_to,
             cap=self.settings.max_opinions_per_run,
+            review_draft=not (self.settings.auto_send and not self.dry_run),
         )
         digest = build_digest(inp)
         self.report.subject = digest.subject
@@ -969,6 +995,9 @@ class _Run:
                 )
             else:
                 state.record_result(result, digest_subject=digest.subject, email_id=created.id, now=now)
+        # No summary: do not attach these to the email. A later run tries them again.
+        for result in self._pending_failures:
+            state.record_result(result, digest_subject=None, email_id=None, now=now)
         for item in overflow:
             state.record_listed_only(item, digest_subject=digest.subject, email_id=created.id, now=now)
         # The first run's older items: recorded, so the next run does not email last week's backlog.

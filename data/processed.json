@@ -7,17 +7,11 @@
     "CL:11041864": "COA:6167",
     "CL:11047407": "COA:6169",
     "CL:11048239": "SC:28353",
-    "CL:11060100": "SC:28355",
     "CL:11060101": "SC:28354",
     "CL:11060103": "COA:6170",
     "CL:11065470": "SC:28356",
     "CL:11065473": "SC:28357",
-    "CL:11065478": "COA:6171",
-    "CL:11423562": "SC:28358",
-    "CL:11423563": "SC:28359",
-    "CL:11423564": "COA:6172",
-    "CL:11436390": "SC:28355",
-    "CL:11436479": "COA:6173"
+    "CL:11065478": "COA:6171"
   },
   "digests": [
     {
@@ -41,47 +35,15 @@
       ],
       "status": "about_to_send",
       "subject": "SC Advance Sheet Digest — November 18, 2026 — 3 opinions"
-    },
-    {
-      "created_at": "2026-12-16T22:05:00Z",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
-      "items": [
-        "SC:28353",
-        "SC:28358",
-        "SC:28359",
-        "SC:28355",
-        "COA:6164",
-        "COA:6165",
-        "COA:6166",
-        "COA:6167",
-        "COA:6168",
-        "COA:6169",
-        "COA:6172",
-        "COA:6173"
-      ],
-      "status": "draft",
-      "subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions"
-    },
-    {
-      "created_at": "2026-12-16T23:23:10Z",
-      "email_id": "em_1mzhzddwpq9crvv8zbync6p22z",
-      "items": [
-        "SC:28359",
-        "SC:28355",
-        "COA:6172",
-        "COA:6173"
-      ],
-      "status": "about_to_send",
-      "subject": "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)"
     }
   ],
   "items": {
     "COA:6164": {
-      "attempts": 1,
+      "attempts": 0,
       "case_name": "State v. Maurice Trimaine Singleton",
       "court": "COA",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
+      "digest_subject": null,
+      "email_id": null,
       "error": null,
       "filed_date": "2026-09-23",
       "first_seen": "2026-12-16T22:05:00Z",
@@ -89,59 +51,59 @@
       "last_attempt": "2026-12-16T22:05:00Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6164.pdf",
       "source": "courtlistener-api",
-      "status": "summarized"
+      "status": "skipped_first_run"
     },
     "COA:6165": {
-      "attempts": 1,
+      "attempts": 0,
       "case_name": "David Lambert v. Aiken County Planning Commission",
       "court": "COA",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
-      "error": "the AI service was unavailable",
+      "digest_subject": null,
+      "email_id": null,
+      "error": null,
       "filed_date": "2026-09-23",
       "first_seen": "2026-12-16T22:05:00Z",
       "kind": "opinion",
       "last_attempt": "2026-12-16T22:05:00Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6165.pdf",
       "source": "courtlistener-api",
-      "status": "failed"
+      "status": "skipped_first_run"
     },
     "COA:6166": {
-      "attempts": 1,
+      "attempts": 0,
       "case_name": "State v. Juan M. Ramirez Sandoval",
       "court": "COA",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
-      "error": "the AI service was unavailable",
+      "digest_subject": null,
+      "email_id": null,
+      "error": null,
       "filed_date": "2026-09-23",
       "first_seen": "2026-12-16T22:05:00Z",
       "kind": "opinion",
       "last_attempt": "2026-12-16T22:05:00Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6166.pdf",
       "source": "courtlistener-api",
-      "status": "failed"
+      "status": "skipped_first_run"
     },
     "COA:6167": {
-      "attempts": 1,
+      "attempts": 0,
       "case_name": "Mastercard International Inc. v. SCDOR",
       "court": "COA",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
-      "error": "the AI service was unavailable",
+      "digest_subject": null,
+      "email_id": null,
+      "error": null,
       "filed_date": "2026-10-21",
       "first_seen": "2026-12-16T22:05:00Z",
       "kind": "opinion",
       "last_attempt": "2026-12-16T22:05:00Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6167.pdf",
       "source": "courtlistener-api",
-      "status": "failed"
+      "status": "skipped_first_run"
     },
     "COA:6168": {
-      "attempts": 1,
+      "attempts": 0,
       "case_name": "U.S. Bank National Association v. SCDOR",
       "court": "COA",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
+      "digest_subject": null,
+      "email_id": null,
       "error": null,
       "filed_date": "2026-10-21",
       "first_seen": "2026-12-16T22:05:00Z",
@@ -149,22 +111,22 @@
       "last_attempt": "2026-12-16T22:05:00Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6168.pdf",
       "source": "courtlistener-api",
-      "status": "summarized"
+      "status": "skipped_first_run"
     },
     "COA:6169": {
-      "attempts": 1,
+      "attempts": 0,
       "case_name": "Roy Williams v. Jamma L. W. Bradford",
       "court": "COA",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
-      "error": "the AI service was unavailable",
+      "digest_subject": null,
+      "email_id": null,
+      "error": null,
       "filed_date": "2026-10-28",
       "first_seen": "2026-12-16T22:05:00Z",
       "kind": "opinion",
       "last_attempt": "2026-12-16T22:05:00Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6169.pdf",
       "source": "courtlistener-api",
-      "status": "failed"
+      "status": "skipped_first_run"
     },
     "COA:6170": {
       "attempts": 1,
@@ -196,42 +158,12 @@
       "source": "courtlistener-feed",
       "status": "summarized"
     },
-    "COA:6172": {
-      "attempts": 2,
-      "case_name": "State v. Dlanor P. Tilton",
-      "court": "COA",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)",
-      "email_id": "em_1mzhzddwpq9crvv8zbync6p22z",
-      "error": null,
-      "filed_date": "2026-12-09",
-      "first_seen": "2026-12-16T22:05:00Z",
-      "kind": "opinion",
-      "last_attempt": "2026-12-16T23:23:10Z",
-      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6172.pdf",
-      "source": "courtlistener-api",
-      "status": "summarized"
-    },
-    "COA:6173": {
-      "attempts": 2,
-      "case_name": "State v. Samantha F. Rabon",
-      "court": "COA",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)",
-      "email_id": "em_1mzhzddwpq9crvv8zbync6p22z",
-      "error": null,
-      "filed_date": "2026-12-16",
-      "first_seen": "2026-12-16T22:05:00Z",
-      "kind": "opinion",
-      "last_attempt": "2026-12-16T23:23:10Z",
-      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6173.pdf",
-      "source": "courtlistener-api",
-      "status": "summarized"
-    },
     "SC:28353": {
       "attempts": 1,
       "case_name": "In the Matter of Jason F. Taylor",
       "court": "SC",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
+      "digest_subject": null,
+      "email_id": null,
       "error": null,
       "filed_date": "2026-10-21",
       "first_seen": "2026-12-16T22:05:00Z",
@@ -253,21 +185,6 @@
       "kind": "opinion",
       "last_attempt": "2026-11-16T23:28:24Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28354.pdf",
-      "source": "courtlistener-api",
-      "status": "summarized"
-    },
-    "SC:28355": {
-      "attempts": 2,
-      "case_name": "Reid Fleming v. LG Chem Ltd.",
-      "court": "SC",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)",
-      "email_id": "em_1mzhzddwpq9crvv8zbync6p22z",
-      "error": null,
-      "filed_date": "2026-12-16",
-      "first_seen": "2026-11-16T23:28:24Z",
-      "kind": "opinion",
-      "last_attempt": "2026-12-16T23:23:10Z",
-      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28355.pdf",
       "source": "courtlistener-api",
       "status": "summarized"
     },
@@ -299,36 +216,6 @@
       "last_attempt": "2026-11-18T19:22:24Z",
       "link_url": "https://storage.courtlistener.com/pdf/2026/11/18/paul_david_hess_v._morphis_pediatric_group_of_lancaster_p.a..pdf",
       "source": "courtlistener-feed",
-      "status": "summarized"
-    },
-    "SC:28358": {
-      "attempts": 1,
-      "case_name": "Thomas Ravenel v. Kathryn Dennis",
-      "court": "SC",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 12 opinions",
-      "email_id": "em_4bgrhpbz199ms9ssch0azee6ec",
-      "error": null,
-      "filed_date": "2026-12-09",
-      "first_seen": "2026-12-16T22:05:00Z",
-      "kind": "opinion",
-      "last_attempt": "2026-12-16T22:05:00Z",
-      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28358.pdf",
-      "source": "courtlistener-api",
-      "status": "summarized"
-    },
-    "SC:28359": {
-      "attempts": 2,
-      "case_name": "State v. Desmond Lamar Green",
-      "court": "SC",
-      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 4 opinions (supplement)",
-      "email_id": "em_1mzhzddwpq9crvv8zbync6p22z",
-      "error": null,
-      "filed_date": "2026-12-09",
-      "first_seen": "2026-12-16T22:05:00Z",
-      "kind": "opinion",
-      "last_attempt": "2026-12-16T23:23:10Z",
-      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28359.pdf",
-      "source": "courtlistener-api",
       "status": "summarized"
     }
   },

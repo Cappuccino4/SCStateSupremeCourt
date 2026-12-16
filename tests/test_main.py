@@ -549,6 +549,7 @@ def test_failed_item_is_listed_then_retried_on_the_next_run(web, keys):
     assert client.calls.count(MOORE) == 2  # one retry, then skipped
     md = Path("output/digest.md").read_text(encoding="utf-8")
     assert "The AI summary isn't available this week (the AI response was not valid)" in md
+    assert "will not be included in the email that goes to subscribers" in md
     record = read_state()["items"]["COA:6170"]
     assert record["status"] == "failed" and record["attempts"] == 1
     assert record["error"] == "the AI response was not valid"
@@ -719,6 +720,24 @@ def test_unexpected_error_exits_1_and_writes_the_run_summary(caplog, web, keys):
 
 
 # --------------------------------------------------------------------------- Buttondown
+
+
+def test_a_sent_email_leaves_out_opinions_that_have_no_summary(monkeypatch, web, keys):
+    monkeypatch.setenv("AUTO_SEND", "true")
+    buttondown(web)
+    client = FakeAnthropic(fails_for(MOORE, times=2))
+    assert run(svc=services(client)) == EXIT_OK
+    body = json.loads(calls_to(web, "POST", EMAILS_URL)[0].request.body)["body"]
+    assert MOORE not in body and "Not sent" not in body
+    assert NETTLES in body and FLEMING in body
+    record = read_state()["items"]["COA:6170"]
+    assert record["status"] == "failed" and record["email_id"] is None and record["attempts"] == 1
+    assert "COA:6170" not in read_state()["digests"][-1]["items"]
+    # It is still pending, so the next run summarizes it and can send it.
+    web.replace(responses.POST, EMAILS_URL, json={"id": "em_test_2", "status": "draft", "absolute_url": None})
+    web.add(responses.PATCH, f"{EMAILS_URL}/em_test_2", json={"id": "em_test_2", "status": "about_to_send"})
+    assert run(svc=services(client)) == EXIT_OK
+    assert read_state()["items"]["COA:6170"]["status"] == "summarized"
 
 
 def test_auto_send_patches_the_draft_after_creating_it(monkeypatch, caplog, web, keys):

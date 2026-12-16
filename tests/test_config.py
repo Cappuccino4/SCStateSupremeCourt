@@ -57,6 +57,7 @@ def test_defaults():
     assert s.source == "courtlistener"
     assert s.claude_model == DEFAULT_MODEL == "claude-sonnet-5-5"
     assert s.llm_provider == "openai" and s.llm_model == DEFAULT_LLM_MODEL == "gemini-3.8-flash"
+    assert s.llm_fallback_model == "gemini-3.5-flash-lite"
     assert s.llm_base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
     assert s.llm_api_key is None and s.llm_reasoning_effort == "low" and s.llm_min_interval_seconds == 6.0
     assert s.force_include == () and s.summary_model == "gemini-3.8-flash"

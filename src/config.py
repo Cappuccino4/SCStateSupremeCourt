@@ -31,6 +31,9 @@ CHEAP_MODEL = "claude-haiku-5-5"  # documented low-cost fallback, only when LLM_
 DEFAULT_LLM_PROVIDER = "openai"
 DEFAULT_LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 DEFAULT_LLM_MODEL = "gemini-3.8-flash"
+# Tried once the primary model's transport retries are exhausted. A smaller free-tier
+# Flash model, so a demand spike on gemini-3.8-flash can still produce a summary.
+DEFAULT_LLM_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_LLM_REASONING_EFFORT = "low"  # keeps thinking short so the summary fits in MAX_OUTPUT_TOKENS
 DEFAULT_LLM_MIN_INTERVAL_SECONDS = 6.0  # about 10 requests a minute, under a typical free-tier cap
 MAX_LOOKBACK_DAYS = 120
@@ -57,6 +60,7 @@ MODEL_PRICING: dict[str, dict[str, float]] = {
     "claude-fable-5-2": {"input": 8.00, "output": 40.00, "cache_read": 0.20, "cache_write": 10.00},
     # Free tier: the estimate is $0. Requests past the free quota are billed; the run log says so.
     "gemini-3.8-flash": {"input": 0.0, "output": 0.0},
+    "gemini-3.5-flash-lite": {"input": 0.0, "output": 0.0},
 }
 
 # Request features each model accepts. A model not listed here gets DEFAULT_PROFILE
@@ -115,6 +119,7 @@ class Settings:
     llm_provider: str = DEFAULT_LLM_PROVIDER
     llm_base_url: str = DEFAULT_LLM_BASE_URL
     llm_model: str = DEFAULT_LLM_MODEL
+    llm_fallback_model: str = DEFAULT_LLM_FALLBACK_MODEL
     llm_api_key: str | None = field(default=None, repr=False)
     llm_reasoning_effort: str = DEFAULT_LLM_REASONING_EFFORT
     llm_min_interval_seconds: float = DEFAULT_LLM_MIN_INTERVAL_SECONDS
@@ -153,6 +158,7 @@ class Settings:
             ("LLM_PROVIDER", self.llm_provider),
             ("LLM_BASE_URL", self.llm_base_url),
             ("LLM_MODEL", self.llm_model),
+            ("LLM_FALLBACK_MODEL", self.llm_fallback_model or "none"),
             ("LLM_API_KEY", "set" if self.llm_api_key else "not set"),
             ("LLM_REASONING_EFFORT", self.llm_reasoning_effort or "not sent"),
             ("LLM_MIN_INTERVAL_SECONDS", str(self.llm_min_interval_seconds)),
@@ -324,6 +330,13 @@ def load_settings(env: Mapping[str, str] | None = None, dotenv_path: str | Path 
 
     model = _model_id("CLAUDE_MODEL", get("CLAUDE_MODEL") or DEFAULT_MODEL)
     llm_model = _model_id("LLM_MODEL", get("LLM_MODEL") or DEFAULT_LLM_MODEL)
+    fallback_raw = get("LLM_FALLBACK_MODEL")
+    if fallback_raw is None:
+        llm_fallback = DEFAULT_LLM_FALLBACK_MODEL
+    elif fallback_raw.lower() in ("none", "off"):
+        llm_fallback = ""
+    else:
+        llm_fallback = _model_id("LLM_FALLBACK_MODEL", fallback_raw)
 
     provider = (get("LLM_PROVIDER") or DEFAULT_LLM_PROVIDER).lower()
     if provider not in ("openai", "anthropic"):
@@ -359,6 +372,7 @@ def load_settings(env: Mapping[str, str] | None = None, dotenv_path: str | Path 
         llm_provider=provider,
         llm_base_url=_https_base_url("LLM_BASE_URL", get("LLM_BASE_URL") or DEFAULT_LLM_BASE_URL),
         llm_model=llm_model,
+        llm_fallback_model=llm_fallback,
         llm_api_key=get("LLM_API_KEY"),
         llm_reasoning_effort=reasoning,
         llm_min_interval_seconds=parse_float(
