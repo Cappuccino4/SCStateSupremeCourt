@@ -10,6 +10,7 @@ import pytest
 from src import __version__
 from src.config import (
     CHEAP_MODEL,
+    DEFAULT_LLM_MODEL,
     DEFAULT_MODEL,
     DEFAULT_PROFILE,
     MODEL_PRICING,
@@ -31,7 +32,8 @@ SETTING_NAMES = (
     "MAX_INPUT_TOKENS_PER_OPINION", "MAX_OPINIONS_PER_RUN", "AUTO_SEND", "INCLUDE_SUPREME_COURT",
     "INCLUDE_COURT_OF_APPEALS", "INCLUDE_ORDERS", "LOOKBACK_DAYS", "MAX_ATTEMPTS_PER_ITEM", "CONTACT_EMAIL",
     "BUTTONDOWN_TEST_RECIPIENTS", "STATE_FILE", "OUTPUT_DIR", "SUMMARY_CACHE_DIR", "REQUEST_DELAY_SECONDS",
-    "LOG_LEVEL", "GITHUB_REPOSITORY",
+    "LOG_LEVEL", "GITHUB_REPOSITORY", "LLM_PROVIDER", "LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY",
+    "LLM_REASONING_EFFORT", "LLM_MIN_INTERVAL_SECONDS", "FORCE_INCLUDE",
 )  # fmt: skip
 
 
@@ -54,6 +56,10 @@ def test_defaults():
     assert s == Settings()
     assert s.source == "courtlistener"
     assert s.claude_model == DEFAULT_MODEL == "claude-sonnet-5-5"
+    assert s.llm_provider == "openai" and s.llm_model == DEFAULT_LLM_MODEL == "gemini-3.8-flash"
+    assert s.llm_base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert s.llm_api_key is None and s.llm_reasoning_effort == "low" and s.llm_min_interval_seconds == 6.0
+    assert s.force_include == () and s.summary_model == "gemini-3.8-flash"
     assert CHEAP_MODEL == "claude-haiku-5-5"
     assert s.claude_effort == "low"
     assert s.max_output_tokens == 4000 and s.max_input_tokens_per_opinion == 30000
@@ -143,7 +149,13 @@ def test_parse_float():
         ("MAX_INPUT_TOKENS_PER_OPINION", "1999", "MAX_INPUT_TOKENS_PER_OPINION must be between 2000 and 150000"),
         ("MAX_OPINIONS_PER_RUN", "0", "MAX_OPINIONS_PER_RUN must be between 1 and 200"),
         ("MAX_OPINIONS_PER_RUN", "ten", "MAX_OPINIONS_PER_RUN must be a whole number"),
-        ("LOOKBACK_DAYS", "61", "LOOKBACK_DAYS must be between 1 and 60"),
+        ("LOOKBACK_DAYS", "121", "LOOKBACK_DAYS must be between 1 and 120"),
+        ("LLM_PROVIDER", "gemini", "LLM_PROVIDER must be openai or anthropic"),
+        ("LLM_MODEL", "Gemini Flash", "LLM_MODEL does not look like a model id"),
+        ("LLM_BASE_URL", "http://example.com/v1", "LLM_BASE_URL must be an https URL"),
+        ("LLM_REASONING_EFFORT", "max", "LLM_REASONING_EFFORT must be one of"),
+        ("FORCE_INCLUDE", "not-a-number", "FORCE_INCLUDE has an invalid opinion number"),
+        ("LLM_MIN_INTERVAL_SECONDS", "-1", "LLM_MIN_INTERVAL_SECONDS must be between"),
         ("MAX_ATTEMPTS_PER_ITEM", "6", "MAX_ATTEMPTS_PER_ITEM must be between 1 and 5"),
         ("AUTO_SEND", "maybe", "AUTO_SEND must be true or false"),
         ("INCLUDE_ORDERS", "2", "INCLUDE_ORDERS must be true or false"),
@@ -202,6 +214,16 @@ def test_every_valid_effort_is_accepted(effort):
     assert load(SUMMARY_EFFORT=effort).claude_effort == effort
 
 
+def test_gemini_is_the_default_and_force_include_accepts_opinion_numbers():
+    s = load(LOOKBACK_DAYS="120", FORCE_INCLUDE="28353, SC:28355, coa:6170, 28353")
+    assert s.lookback_days == 120
+    assert s.force_include == ("28353", "SC:28355", "COA:6170")
+    assert load(LLM_REASONING_EFFORT="off").llm_reasoning_effort == ""
+    assert load(LLM_REASONING_EFFORT="off").summary_effort_text() == "not sent"
+    claude = load(LLM_PROVIDER="anthropic", CLAUDE_MODEL="claude-haiku-5-5")
+    assert claude.uses_anthropic() and claude.summary_model == "claude-haiku-5-5"
+
+
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
@@ -234,15 +256,17 @@ def test_anthropic_key_is_recorded_only_as_present():
 def test_secrets_never_appear_in_repr_or_describe():
     s = load(
         ANTHROPIC_API_KEY="sk-ant-secret-value",
+        LLM_API_KEY="gemini-secret-value",
         BUTTONDOWN_API_KEY="bd-secret-value",
         COURTLISTENER_API_TOKEN="cl-secret-value",
         CONTACT_EMAIL="me@example.com",
     )
     text = repr(s) + " " + " ".join(f"{k}={v}" for k, v in s.describe())
-    for secret in ("sk-ant-secret-value", "bd-secret-value", "cl-secret-value"):
+    for secret in ("sk-ant-secret-value", "gemini-secret-value", "bd-secret-value", "cl-secret-value"):
         assert secret not in text
     described = dict(s.describe())
     assert described["ANTHROPIC_API_KEY"] == "set"
+    assert described["LLM_API_KEY"] == "set" and described["LLM_MODEL"] == "gemini-3.8-flash"
     assert described["BUTTONDOWN_API_KEY"] == "set"
     assert described["COURTLISTENER_API_TOKEN"] == "set"
     assert described["CONTACT_EMAIL"] == "set"
@@ -263,6 +287,7 @@ def test_dotenv_values_are_used_but_secrets_in_it_are_ignored(tmp_path, clean_en
     dotenv = tmp_path / ".env"
     dotenv.write_text(
         "ANTHROPIC_API_KEY=sk-ant-from-dotenv\n"
+        "LLM_API_KEY=gemini-from-dotenv\n"
         "BUTTONDOWN_API_KEY=bd-from-dotenv\n"
         "CLAUDE_MODEL=claude-haiku-5-5\n"
         "LOOKBACK_DAYS=14\n"
@@ -272,14 +297,16 @@ def test_dotenv_values_are_used_but_secrets_in_it_are_ignored(tmp_path, clean_en
     caplog.set_level(logging.WARNING, logger="src.config")
     s = load_settings(dotenv_path=dotenv)
     assert s.anthropic_api_key_present is False
+    assert s.llm_api_key is None
     assert s.buttondown_api_key is None
     assert s.claude_model == "claude-haiku-5-5" and s.lookback_days == 14
     assert s.courtlistener_api_token == "cl-from-dotenv"  # not a billing secret; allowed locally
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-    assert len(warnings) == 2
+    assert len(warnings) == 3
     assert all("IGNORED" in w for w in warnings)
     assert any(w.startswith("ANTHROPIC_API_KEY was found") for w in warnings)
-    assert not any("sk-ant-from-dotenv" in w or "bd-from-dotenv" in w for w in warnings)
+    assert any(w.startswith("LLM_API_KEY was found") for w in warnings)
+    assert not any("sk-ant-from-dotenv" in w or "bd-from-dotenv" in w or "gemini-from-dotenv" in w for w in warnings)
 
 
 def test_process_environment_wins_over_dotenv(tmp_path, clean_env, monkeypatch):
@@ -363,9 +390,14 @@ def test_model_pricing():
     assert model_pricing("claude-sonnet-5") is not None  # the refusal fallback model is priced too
     assert model_pricing("claude-unknown-9") is None
     assert model_pricing(None) is None
-    for prices in MODEL_PRICING.values():
-        assert {"input", "output", "cache_read", "cache_write"} <= set(prices)
-        assert all(value > 0 for value in prices.values())
+    for model, prices in MODEL_PRICING.items():
+        assert {"input", "output"} <= set(prices)
+        if model.startswith("gemini"):
+            # The free-tier estimate is $0. Over-quota use is billed; the run log says to verify the limits.
+            assert prices["input"] == 0 and prices["output"] == 0
+        else:
+            assert {"cache_read", "cache_write"} <= set(prices)
+            assert all(value > 0 for value in prices.values())
 
 
 def test_claude_codes_own_effort_variable_is_ignored():

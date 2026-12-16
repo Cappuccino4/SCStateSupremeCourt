@@ -975,6 +975,19 @@ def test_fetch_api_mode_network_error():
             cl.fetch(_session(), BOTH, FILED_AFTER, TOKEN)
 
 
+def test_fetch_api_mode_timeout_falls_back_to_the_public_feeds():
+    with responses.RequestsMock() as rsps:
+        rsps.get(cl.API_SEARCH_URL, body=requests.ReadTimeout("The read operation timed out"))
+        rsps.get(SC_FEED_URL, body=fixture_bytes(SC_FEED_FILE), content_type=ATOM_TYPE)
+        rsps.get(COA_FEED_URL, body=fixture_bytes(COA_FEED_FILE), content_type=ATOM_TYPE)
+        result = cl.fetch(_session(), BOTH, FILED_AFTER, TOKEN)
+    assert result.source == cl.SOURCE_FEED
+    assert result.items  # the feeds' published opinions, not an empty failure
+    assert any("timed out" in warning.lower() for warning in result.warnings)
+    assert cl.NO_TOKEN_WARNING not in result.warnings
+    assert all(call.request.url != cl.API_SEARCH_URL or i == 0 for i, call in enumerate(rsps.calls))
+
+
 def test_fetch_api_mode_response_that_is_not_json():
     with responses.RequestsMock() as rsps:
         rsps.get(cl.API_SEARCH_URL, body="<html>Down for maintenance</html>", content_type="text/html")

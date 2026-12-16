@@ -3,7 +3,7 @@
 Every HTTP request goes to ``responses`` (CourtListener feeds and API, PDFs generated with
 tests.pdfgen, Buttondown), and Claude is a fake client behind the real ClaudeSummarizer,
 so the retry, fatal-error, and cost paths run through the real code. No network, no key:
-where a run needs ANTHROPIC_API_KEY to be "set", the tests set a dummy value and the
+where a run needs a key to be "set", the tests set a dummy value and the
 injected fake client guarantees the SDK never builds a real one. Each test runs in its
 own temporary directory, so no .env file is read and nothing is written to the repo.
 """
@@ -30,6 +30,7 @@ from src.main import (
     EXIT_PARTIAL,
     MOCK_OUTPUT_TOKENS_PER_ITEM,
     NO_ANTHROPIC_KEY,
+    NO_LLM_KEY,
     NOTHING_NEW,
     Services,
     main,
@@ -69,7 +70,8 @@ SETTING_NAMES = (
     "MAX_INPUT_TOKENS_PER_OPINION", "MAX_OPINIONS_PER_RUN", "AUTO_SEND", "INCLUDE_SUPREME_COURT",
     "INCLUDE_COURT_OF_APPEALS", "INCLUDE_ORDERS", "LOOKBACK_DAYS", "MAX_ATTEMPTS_PER_ITEM", "CONTACT_EMAIL",
     "BUTTONDOWN_TEST_RECIPIENTS", "STATE_FILE", "OUTPUT_DIR", "SUMMARY_CACHE_DIR", "REQUEST_DELAY_SECONDS",
-    "LOG_LEVEL", "GITHUB_REPOSITORY", "DRY_RUN", "MOCK_LLM",
+    "LOG_LEVEL", "GITHUB_REPOSITORY", "DRY_RUN", "MOCK_LLM", "LLM_PROVIDER", "LLM_BASE_URL", "LLM_MODEL",
+    "LLM_API_KEY", "LLM_REASONING_EFFORT", "LLM_MIN_INTERVAL_SECONDS", "FORCE_INCLUDE", "DRAFT_ONLY",
 )  # fmt: skip
 
 
@@ -201,6 +203,7 @@ def _isolated(tmp_path, monkeypatch):
 @pytest.fixture
 def keys(monkeypatch):
     """Dummy keys, so main's "is the key set?" checks pass. The fake client is what answers."""
+    monkeypatch.setenv("LLM_API_KEY", "gemini-test-not-a-real-key")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-not-a-real-key")
     monkeypatch.setenv("BUTTONDOWN_API_KEY", "bd-test-not-a-real-key")
 
@@ -309,7 +312,7 @@ def test_help_lists_the_flags_and_exits_0(capsys):
 
 @pytest.mark.parametrize(
     "argv",
-    [["--today", "2026-13-01"], ["--lookback-days", "0"], ["--lookback-days", "61"], ["--max-opinions", "x"],
+    [["--today", "2026-13-01"], ["--lookback-days", "0"], ["--lookback-days", "121"], ["--max-opinions", "x"],
      ["--source", "westlaw"], ["--unknown"]],
 )  # fmt: skip
 def test_bad_arguments_exit_1_not_2(argv, capsys):
@@ -337,13 +340,13 @@ def test_invalid_dry_run_value_exits_1(monkeypatch, caplog, web):
 # --------------------------------------------------------------------------- keys
 
 
-def test_missing_anthropic_key_without_mock_exits_1_with_the_message(caplog, web):
+def test_missing_llm_key_without_mock_exits_1_with_the_message(caplog, web):
     assert run("--dry-run") == EXIT_FAILED
     errors = messages(caplog, logging.ERROR)
-    assert NO_ANTHROPIC_KEY in errors
+    assert NO_LLM_KEY in errors
     assert errors[0] == (
-        "ANTHROPIC_API_KEY is not set. Real summaries run in GitHub Actions, where the key is a repository "
-        "secret. To test locally without the API, add --mock-llm."
+        "LLM_API_KEY is not set. Real summaries run in GitHub Actions, where the key is a repository secret "
+        "(a Gemini API key from https://aistudio.google.com/apikey). To test locally without the API, add --mock-llm."
     )
     assert not web.calls  # fails before fetching anything
     assert not Path("data/processed.json").exists()
@@ -351,7 +354,7 @@ def test_missing_anthropic_key_without_mock_exits_1_with_the_message(caplog, web
 
 
 def test_missing_buttondown_key_in_a_real_run_exits_1_before_any_work(monkeypatch, caplog, web):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-not-a-real-key")
+    monkeypatch.setenv("LLM_API_KEY", "gemini-test-not-a-real-key")
     client = FakeAnthropic()
     assert run(svc=services(client)) == EXIT_FAILED
     assert any(m.startswith("BUTTONDOWN_API_KEY is not set") for m in messages(caplog, logging.ERROR))
@@ -407,14 +410,14 @@ def test_dry_run_summary_reports_counts_tokens_and_a_mock_cost_estimate(tmp_path
     assert summary["usage"]["requests"] == 0 and summary["estimated_cost_usd"] == 0.0
     estimate = summary["mock_estimate"]
     assert estimate["items"] == 3 and estimate["output_tokens"] == 3 * MOCK_OUTPUT_TOKENS_PER_ITEM
-    expected = (estimate["input_tokens"] * 2.00 + estimate["output_tokens"] * 10.00) / 1_000_000
-    assert estimate["input_tokens"] > 3 * 1000 and estimate["estimated_cost_usd"] == pytest.approx(expected)
-    assert "verify against current Anthropic pricing" in summary["prices_note"]
+    assert estimate["input_tokens"] > 3 * 1000 and estimate["estimated_cost_usd"] == 0.0
+    assert summary["model"] == "gemini-3.8-flash"
+    assert "Gemini free-tier estimate is $0" in summary["prices_note"]
     assert courtlistener.NO_TOKEN_WARNING in summary["warnings"]
 
     page = (tmp_path / "gh_summary.md").read_text(encoding="utf-8")
     assert "## SC Advance Sheet Digest run" in page
-    assert "Estimated cost with the API" in page and "verify against current Anthropic pricing" in page
+    assert "Estimated cost with the API" in page and "Gemini free-tier estimate is $0" in page
     assert "| Estimated cost | $0.0000 |" in page
 
 
@@ -1241,6 +1244,7 @@ def test_a_pdf_page_neither_library_can_read_fails_the_item_without_an_api_call(
 
 
 def test_a_model_without_a_profile_warns_that_summary_effort_is_not_sent(monkeypatch, caplog, web, keys):
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
     monkeypatch.setenv("CLAUDE_MODEL", "claude-unknown-9")
     buttondown(web)
     client = FakeAnthropic()
@@ -1254,8 +1258,29 @@ def test_a_model_without_a_profile_warns_that_summary_effort_is_not_sent(monkeyp
 def test_a_known_model_reports_its_effort(caplog, web, keys):
     buttondown(web)
     assert run(svc=services()) == EXIT_OK
+    assert read_json("output/run_summary.json")["model"] == "gemini-3.8-flash"
     assert read_json("output/run_summary.json")["effort"] == "low"
     assert not any("is not sent" in m for m in messages(caplog, logging.WARNING))
+
+
+def test_draft_only_forces_auto_send_off(monkeypatch, caplog, web, keys):
+    monkeypatch.setenv("AUTO_SEND", "true")
+    monkeypatch.setenv("DRAFT_ONLY", "true")
+    buttondown(web)
+    assert run(svc=services()) == EXIT_OK
+    assert not calls_to(web, "PATCH", API_BASE)  # a draft was created; nothing was sent
+    assert any("AUTO_SEND is forced off" in m for m in messages(caplog, logging.WARNING))
+    assert read_json("output/run_summary.json")["auto_send"] is False
+
+
+def test_include_does_not_resend_an_opinion_already_in_the_state_file(caplog, web):
+    # SC 28354 is already emailed. Naming it in --include must not summarize or email it again.
+    seed_state({"SC:28354": summarized(NETTLES)})
+    assert run("--dry-run", "--mock-llm", "--include", "28354") == EXIT_OK
+    keys_ = {item["key"] for item in read_json("output/digest.json")["items"]}
+    assert "SC:28354" not in keys_
+    assert "SC:28355" in keys_ and "COA:6170" in keys_
+    assert any("already processed" in m for m in messages(caplog, logging.INFO))
 
 
 def _sccourts_pages(*, orders_status: int = 200, sheets_status: int = 200) -> list[tuple]:

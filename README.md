@@ -62,7 +62,7 @@ Every issue follows the same order. Its subject line gives the date and the numb
 ## How the summaries are made
 
 1. **Collected.** Opinions published by the South Carolina Judicial Branch are collected through [CourtListener](https://www.courtlistener.com/), a free legal-research service of the nonprofit [Free Law Project](https://free.law/).
-2. **Summarized.** Claude (claude-sonnet-5-5), the AI model made by [Anthropic](https://www.anthropic.com/), reads each opinion’s own text and writes a structured summary. It is instructed to use only that text, with no outside knowledge; to cite only authorities the opinion itself cites; and to write “unclear from the opinion” rather than guess. Each issue’s footer names the model, and the instructions it is given are public in [`src/summarize.py`](src/summarize.py).
+2. **Summarized.** Gemini (`gemini-3.8-flash`), through Google’s free Gemini API, reads each opinion’s own text and writes a structured summary. It is instructed to use only that text, with no outside knowledge; to cite only authorities the opinion itself cites; and to write “unclear from the opinion” rather than guess. Each issue’s footer names the model, and the instructions it is given are public in [`src/summarize.py`](src/summarize.py).
 3. **Delivered.** The summaries are assembled into an issue and sent through [Buttondown](https://buttondown.com/).
 
 In each entry:
@@ -81,7 +81,7 @@ In each entry:
 
 <details>
 <summary><strong>How accurate are the summaries?</strong></summary>
-<p>They are a starting point, not an authority. Claude is instructed to work only from the opinion’s text and to write “unclear from the opinion” rather than guess, but AI-generated summaries can still contain errors or omissions. Treat each one as a guide to the opinion, never a substitute for reading it.</p>
+<p>They are a starting point, not an authority. The model is instructed to work only from the opinion’s text and to write “unclear from the opinion” rather than guess, but AI-generated summaries can still contain errors or omissions. Treat each one as a guide to the opinion, never a substitute for reading it.</p>
 </details>
 
 <details>
@@ -94,11 +94,11 @@ In each entry:
 > [!IMPORTANT]
 > **AI-generated summaries for informational purposes only; not legal advice; always read the full opinion.**
 >
-> Summaries may contain errors or omissions, and opinions can be revised, withdrawn, or reheard after publication. Reading the digest creates no attorney-client relationship. SC Advance Sheet Digest is an independent publication: it is not affiliated with or endorsed by the South Carolina Judicial Branch, Free Law Project, or Anthropic, and it is not the Judicial Branch’s official Advance Sheets. Official opinions are at [sccourts.org](https://www.sccourts.org/).
+> Summaries may contain errors or omissions, and opinions can be revised, withdrawn, or reheard after publication. Reading the digest creates no attorney-client relationship. SC Advance Sheet Digest is an independent publication: it is not affiliated with or endorsed by the South Carolina Judicial Branch, Free Law Project, or Google, and it is not the Judicial Branch’s official Advance Sheets. Official opinions are at [sccourts.org](https://www.sccourts.org/).
 
 ## Running your own copy?
 
-This repository also holds the code that produces the digest. It runs on GitHub Actions, CourtListener, the Claude API, Buttondown, and GitHub Pages. The operating guide, [OPERATING.md](OPERATING.md), covers [setup in 13 steps](OPERATING.md#setup-step-by-step), [costs](OPERATING.md#model-and-cost-plan) (about $1–2 a month of Claude API usage), [configuration](OPERATING.md#configuration-reference), and [maintenance](OPERATING.md#maintenance-cheat-sheet).
+This repository also holds the code that produces the digest. It runs on GitHub Actions, CourtListener, the Gemini API, Buttondown, and GitHub Pages. The operating guide, [OPERATING.md](OPERATING.md), covers [setup in 13 steps](OPERATING.md#setup-step-by-step), [the free Gemini tier](OPERATING.md#model-and-cost-plan), [configuration](OPERATING.md#configuration-reference), and [maintenance](OPERATING.md#maintenance-cheat-sheet).
 
 ---
 

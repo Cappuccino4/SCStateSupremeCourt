@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 import responses
@@ -272,6 +272,41 @@ def test_feed_mode_respects_the_court_toggles(feeds):
     result = scrape.find_items(Settings(include_supreme_court=False), session(), TODAY)
     assert [i.key for i in result.items] == ["COA:6170"]
     assert [c.request.url for c in feeds.calls] == [courtlistener.FEED_URL.format(court_id="scctapp")]
+
+
+def test_force_include_searches_further_back_for_a_missing_opinion(monkeypatch):
+    recent = item("Nettles", date(2026, 11, 12), number="28354")
+    taylor = item("In the Matter of Jason F. Taylor", date(2026, 10, 21), number="28353")
+    windows: list[date] = []
+
+    def fetch(session, courts, filed_after, token, check_feeds=False):
+        windows.append(filed_after)
+        found = [recent] if filed_after > date(2026, 10, 21) else [recent, taylor]
+        return ScrapeResult(items=found, source="courtlistener-api")
+
+    monkeypatch.setattr(scrape.courtlistener, "fetch", fetch)
+    result = scrape.find_items(
+        Settings(lookback_days=10, force_include=("28353",), courtlistener_api_token="tok"), session(), TODAY
+    )
+    assert windows == [TODAY - timedelta(days=10), TODAY - timedelta(days=120)]
+    assert [i.number for i in result.items] == ["28354", "28353"]
+
+
+def test_force_include_does_not_search_again_when_the_opinion_is_already_in_the_window(monkeypatch):
+    recent = item("Nettles", date(2026, 11, 12), number="28354")
+    calls = 0
+
+    def fetch(session, courts, filed_after, token, check_feeds=False):
+        nonlocal calls
+        calls += 1
+        return ScrapeResult(items=[recent], source="courtlistener-api")
+
+    monkeypatch.setattr(scrape.courtlistener, "fetch", fetch)
+    result = scrape.find_items(
+        Settings(lookback_days=30, force_include=("28354",), courtlistener_api_token="tok"), session(), TODAY
+    )
+    assert calls == 1
+    assert [i.number for i in result.items] == ["28354"]
 
 
 def test_api_mode_with_the_sample_response():

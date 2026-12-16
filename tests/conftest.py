@@ -25,7 +25,13 @@ def fixture_json(relpath: str):
 @pytest.fixture(autouse=True)
 def _no_real_credentials(monkeypatch):
     """Make sure no test can reach a real API with a real key, even if one is set locally."""
-    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "BUTTONDOWN_API_KEY", "COURTLISTENER_API_TOKEN"):
+    for name in (
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "LLM_API_KEY",
+        "BUTTONDOWN_API_KEY",
+        "COURTLISTENER_API_TOKEN",
+    ):
         monkeypatch.delenv(name, raising=False)
     for name in ("GITHUB_ACTIONS", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"):
         monkeypatch.delenv(name, raising=False)

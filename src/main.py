@@ -1,8 +1,8 @@
 """Run the weekly digest: ``python -m src.main [--dry-run] [--mock-llm] ...``.
 
 Pipeline: find new opinions (src/scrape.py) -> download each PDF and extract its text ->
-read the opinion header -> shorten very long texts -> summarize (Claude, or the offline
-mock) -> build the digest -> create a Buttondown DRAFT -> record what was processed in
+read the opinion header -> shorten very long texts -> summarize (the configured LLM, or the
+offline mock) -> build the digest -> create a Buttondown DRAFT -> record what was processed in
 data/processed.json.
 
 Exit codes:
@@ -48,15 +48,17 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import __version__
 from .config import (
+    MAX_LOOKBACK_DAYS,
     ConfigError,
     Settings,
-    effort_label,
     load_settings,
     model_pricing,
     model_profile,
     parse_bool,
+    parse_force_include,
     user_agent,
 )
+from .llm_summarizer import OpenAICompatibleSummarizer
 from .digest import Digest, DigestInput, build_digest, md_escape
 from .extract import (
     MIN_USEFUL_CHARS,
@@ -101,9 +103,20 @@ FIRST_RUN_WINDOW_DAYS = 5  # first run: only items within this many days of the 
 MOCK_OUTPUT_TOKENS_PER_ITEM = 1500  # mock mode's assumption for one summary's output tokens
 
 NO_ANTHROPIC_KEY = (
-    "ANTHROPIC_API_KEY is not set. Real summaries run in GitHub Actions, where the key is a repository "
-    "secret. To test locally without the API, add --mock-llm."
+    "ANTHROPIC_API_KEY is not set. LLM_PROVIDER=anthropic summarizes with Claude, and real summaries run "
+    "in GitHub Actions, where the key is a repository secret. To test locally without the API, add --mock-llm."
 )
+NO_LLM_KEY = (
+    "LLM_API_KEY is not set. Real summaries run in GitHub Actions, where the key is a repository secret "
+    "(a Gemini API key from https://aistudio.google.com/apikey). To test locally without the API, add --mock-llm."
+)
+ANTHROPIC_PRICES_NOTE = "verify against current Anthropic pricing"
+GEMINI_PRICES_NOTE = (
+    "Gemini free-tier estimate is $0; verify current limits at https://ai.google.dev/gemini-api/docs/rate-limits "
+    "(requests over the free quota are billed)"
+)
+# Kept for callers and tests that still name the Claude pricing caveat.
+PRICES_NOTE = ANTHROPIC_PRICES_NOTE
 NO_BUTTONDOWN_KEY = (
     "BUTTONDOWN_API_KEY is not set, so the digest cannot be created in Buttondown. Add it as a repository "
     "secret, or use --dry-run (DRY_RUN=true) to build the digest without emailing."
@@ -183,7 +196,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--mock-llm",
         action="store_true",
-        help="use placeholder summaries instead of the Claude API; needs no API key and always runs as "
+        help="use placeholder summaries instead of the LLM API; needs no API key and always runs as "
         "a dry run (same as MOCK_LLM=true)",
     )
     parser.add_argument(
@@ -194,9 +207,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--lookback-days",
-        type=_int_between(1, 60),
+        type=_int_between(1, MAX_LOOKBACK_DAYS),
         metavar="N",
-        help="look for items filed in the last N days, 1-60 (default: LOOKBACK_DAYS, or 10)",
+        help=f"look for items filed in the last N days, 1-{MAX_LOOKBACK_DAYS} (default: LOOKBACK_DAYS, or 10)",
+    )
+    parser.add_argument(
+        "--include",
+        metavar="NUMBERS",
+        help="also include these opinion numbers even when they are older than the lookback window "
+        "(for example 28353 or SC:28353, separated by commas). Opinions already recorded in the state "
+        "file are not summarized or emailed again (same as FORCE_INCLUDE)",
     )
     parser.add_argument(
         "--max-opinions",
@@ -234,8 +254,13 @@ def _default_session(settings: Settings) -> PoliteSession:
 def _default_summarizer(settings: Settings, mock: bool) -> Summarizer:
     if mock:
         return MockSummarizer(settings)
-    cache = SummaryCache(settings.summary_cache_dir, settings.claude_model, settings.claude_effort)
-    return ClaudeSummarizer(settings, cache=cache)
+    if settings.uses_anthropic():
+        cache = SummaryCache(settings.summary_cache_dir, settings.claude_model, settings.claude_effort)
+        return ClaudeSummarizer(settings, cache=cache)
+    cache = SummaryCache(
+        settings.summary_cache_dir, settings.llm_model, settings.llm_reasoning_effort or "default"
+    )
+    return OpenAICompatibleSummarizer(settings, cache=cache)
 
 
 def _default_buttondown(settings: Settings) -> ButtondownClient:
@@ -451,8 +476,10 @@ class _Run:
     def execute(self) -> int:
         settings = self.settings
         # Missing keys are checked before anything is fetched, so a misconfigured run fails fast.
-        if not self.mock and not settings.anthropic_api_key_present:
+        if not self.mock and settings.uses_anthropic() and not settings.anthropic_api_key_present:
             return self._fail(NO_ANTHROPIC_KEY)
+        if not self.mock and not settings.uses_anthropic() and not settings.llm_api_key:
+            return self._fail(NO_LLM_KEY)
         if not self.dry_run and not settings.buttondown_api_key:
             return self._fail(NO_BUTTONDOWN_KEY)
         try:
@@ -862,7 +889,7 @@ class _Run:
             results=results,
             overflow=overflow,
             digest_date=digest_date,
-            model=self.settings.claude_model,
+            model=self.settings.summary_model,
             courts_included=tuple(enabled_courts(self.settings)),
             orders_included=self._orders_checked(found, digest_date),
             advance_sheets=list(found.advance_sheets),
@@ -910,8 +937,8 @@ class _Run:
                 "dry_run": self.dry_run,
                 "mock": self.mock,
                 "source": self.report.source,
-                "model": self.settings.claude_model,
-                "effort": effort_label(self.settings.claude_model, self.settings.claude_effort),
+                "model": self.settings.summary_model,
+                "effort": self.settings.summary_effort_text(),
                 "prompt_version": PROMPT_VERSION,
                 "items": [_result_json(r) for r in results] + listed,
             },
@@ -1046,7 +1073,18 @@ def _counts(report: _Report) -> dict[str, int]:
 
 
 def _models_in_use(report: _Report, settings: Settings) -> list[str]:
-    return [settings.claude_model] + sorted(m for m in report.served_models if m != settings.claude_model)
+    model = settings.summary_model
+    return [model] + sorted(m for m in report.served_models if m != model)
+
+
+def prices_note(models: list[str]) -> str:
+    """The caveat printed with the cost estimate. It names every provider this run priced."""
+    notes: list[str] = []
+    if any(model.startswith("claude") for model in models):
+        notes.append(ANTHROPIC_PRICES_NOTE)
+    if any(model.startswith("gemini") for model in models):
+        notes.append(GEMINI_PRICES_NOTE)
+    return "; ".join(notes) if notes else "verify current provider pricing"
 
 
 def _price_text(model: str) -> str:
@@ -1059,7 +1097,7 @@ def _price_text(model: str) -> str:
 def _mock_estimate(report: _Report, settings: Settings) -> tuple[int, int, float | None]:
     """(input tokens, output tokens, dollars) a real API run would have used for this run's items."""
     output_tokens = report.request_items * MOCK_OUTPUT_TOKENS_PER_ITEM
-    cost = estimate_cost(settings.claude_model, report.request_input_tokens, output_tokens)
+    cost = estimate_cost(settings.summary_model, report.request_input_tokens, output_tokens)
     return report.request_input_tokens, output_tokens, cost
 
 
@@ -1083,7 +1121,7 @@ def summary_rows(report: _Report, settings: Settings) -> list[tuple[str, str]]:
         ("Result", report.outcome or "(not finished)"),
         ("Mode", _mode_text(report, settings)),
         ("Source", report.source or settings.source),
-        ("Model", f"{settings.claude_model} (effort {effort_label(settings.claude_model, settings.claude_effort)})"),
+        ("Model", f"{settings.summary_model} (effort {settings.summary_effort_text()})"),
         ("Today", _fmt_date(report.today) if report.today else "n/a"),
         ("Items found", _fmt_int(counts["found"])),
         ("Already processed", _fmt_int(counts["already_processed"])),
@@ -1108,14 +1146,14 @@ def summary_rows(report: _Report, settings: Settings) -> list[tuple[str, str]]:
         rows.append(("Prompt-cache tokens", f"{read} read / {written} written"))
     rows.append(("Estimated cost", _fmt_cost(usage.cost_usd)))
     prices = "; ".join(_price_text(m) for m in _models_in_use(report, settings))
-    rows.append(("Prices used", f"{prices} ({PRICES_NOTE})"))
+    rows.append(("Prices used", f"{prices} ({prices_note(_models_in_use(report, settings))})"))
     if report.mock:
         tokens_in, tokens_out, cost = _mock_estimate(report, settings)
         rows.append(
             (
                 "Estimated cost with the API",
                 f"about {_fmt_cost(cost)} for {_fmt_int(report.request_items)} item(s): about "
-                f"{_fmt_int(tokens_in)} input + {_fmt_int(tokens_out)} output tokens at {settings.claude_model} "
+                f"{_fmt_int(tokens_in)} input + {_fmt_int(tokens_out)} output tokens at {settings.summary_model} "
                 f"prices ({_fmt_int(MOCK_OUTPUT_TOKENS_PER_ITEM)} output tokens assumed per item)",
             )
         )
@@ -1160,15 +1198,15 @@ def run_summary_json(report: _Report, settings: Settings) -> dict[str, Any]:
         "auto_send": settings.auto_send,
         "today": report.today.isoformat() if report.today else None,
         "source": report.source or settings.source,
-        "model": settings.claude_model,
-        "effort": effort_label(settings.claude_model, settings.claude_effort),
+        "model": settings.summary_model,
+        "effort": settings.summary_effort_text(),
         "served_models": sorted(report.served_models),
         "prompt_version": PROMPT_VERSION,
         "counts": _counts(report),
         "usage": asdict(usage),
         "estimated_cost_usd": usage.cost_usd,
         "prices_per_million_tokens": {m: model_pricing(m) for m in _models_in_use(report, settings)},
-        "prices_note": f"From src/config.py MODEL_PRICING; {PRICES_NOTE}.",
+        "prices_note": f"From src/config.py MODEL_PRICING; {prices_note(_models_in_use(report, settings))}.",
         "subject": report.subject,
         "supplement_to": report.supplement_to,
         "email_id": report.email.id if report.email else None,
@@ -1236,6 +1274,7 @@ def main(argv: Sequence[str] | None = None, services: Services | None = None) ->
             max_opinions_per_run=args.max_opinions,
             output_dir=args.output_dir,
             state_file=args.state_file,
+            force_include=parse_force_include(args.include) if args.include else None,
         )
     except ConfigError as exc:
         log.error("Configuration error: %s", exc)
@@ -1251,6 +1290,14 @@ def main(argv: Sequence[str] | None = None, services: Services | None = None) ->
             settings.state_file,
         )
         dry_run = True
+    if _env_flag("DRAFT_ONLY"):
+        if settings.auto_send:
+            log.warning(
+                "DRAFT_ONLY is set, so AUTO_SEND is forced off. This run creates a Buttondown draft and does not send it."
+            )
+        else:
+            log.info("DRAFT_ONLY is set: this run creates a Buttondown draft and does not send it.")
+        settings = settings.with_overrides(auto_send=False)
 
     today = args.today or _today()
     with group("Settings"):
@@ -1258,7 +1305,7 @@ def main(argv: Sequence[str] | None = None, services: Services | None = None) ->
             log.info("%-28s %s", name, value)
         log.info("%-28s %s", "Mode", ("dry run" if dry_run else "real run") + (", mock summaries" if mock else ""))
         log.info("%-28s %s", "Today", today.isoformat())
-    if not mock and not model_profile(settings.claude_model).get("effort"):
+    if not mock and settings.uses_anthropic() and not model_profile(settings.claude_model).get("effort"):
         log.warning(
             "SUMMARY_EFFORT=%s is not sent: %s is not in MODEL_PROFILES (src/config.py), so the API's default "
             "effort applies (often 'high', which bills more thinking as output and can hit MAX_OUTPUT_TOKENS). "
