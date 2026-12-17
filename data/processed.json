@@ -11,7 +11,12 @@
     "CL:11060103": "COA:6170",
     "CL:11065470": "SC:28356",
     "CL:11065473": "SC:28357",
-    "CL:11065478": "COA:6171"
+    "CL:11065478": "COA:6171",
+    "CL:11423562": "SC:28358",
+    "CL:11423563": "SC:28359",
+    "CL:11423564": "COA:6172",
+    "CL:11436390": "SC:28355",
+    "CL:11436479": "COA:6173"
   },
   "digests": [
     {
@@ -35,6 +40,19 @@
       ],
       "status": "about_to_send",
       "subject": "SC Advance Sheet Digest — November 18, 2026 — 3 opinions"
+    },
+    {
+      "created_at": "2026-12-17T00:38:22Z",
+      "email_id": "em_4z5w515q3x8pet05jf1nxbjdns",
+      "items": [
+        "SC:28358",
+        "SC:28359",
+        "SC:28355",
+        "COA:6172",
+        "COA:6173"
+      ],
+      "status": "about_to_send",
+      "subject": "SC Advance Sheet Digest — December 16, 2026 — 5 opinions"
     }
   ],
   "items": {
@@ -158,6 +176,36 @@
       "source": "courtlistener-feed",
       "status": "summarized"
     },
+    "COA:6172": {
+      "attempts": 1,
+      "case_name": "State v. Dlanor P. Tilton",
+      "court": "COA",
+      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 5 opinions",
+      "email_id": "em_4z5w515q3x8pet05jf1nxbjdns",
+      "error": null,
+      "filed_date": "2026-12-09",
+      "first_seen": "2026-12-17T00:38:22Z",
+      "kind": "opinion",
+      "last_attempt": "2026-12-17T00:38:22Z",
+      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6172.pdf",
+      "source": "courtlistener-api",
+      "status": "summarized"
+    },
+    "COA:6173": {
+      "attempts": 1,
+      "case_name": "State v. Samantha F. Rabon",
+      "court": "COA",
+      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 5 opinions",
+      "email_id": "em_4z5w515q3x8pet05jf1nxbjdns",
+      "error": null,
+      "filed_date": "2026-12-16",
+      "first_seen": "2026-12-17T00:38:22Z",
+      "kind": "opinion",
+      "last_attempt": "2026-12-17T00:38:22Z",
+      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6173.pdf",
+      "source": "courtlistener-api",
+      "status": "summarized"
+    },
     "SC:28353": {
       "attempts": 1,
       "case_name": "In the Matter of Jason F. Taylor",
@@ -185,6 +233,21 @@
       "kind": "opinion",
       "last_attempt": "2026-11-16T23:28:24Z",
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28354.pdf",
+      "source": "courtlistener-api",
+      "status": "summarized"
+    },
+    "SC:28355": {
+      "attempts": 1,
+      "case_name": "Reid Fleming v. LG Chem Ltd.",
+      "court": "SC",
+      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 5 opinions",
+      "email_id": "em_4z5w515q3x8pet05jf1nxbjdns",
+      "error": null,
+      "filed_date": "2026-12-16",
+      "first_seen": "2026-12-17T00:38:22Z",
+      "kind": "opinion",
+      "last_attempt": "2026-12-17T00:38:22Z",
+      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28355.pdf",
       "source": "courtlistener-api",
       "status": "summarized"
     },
@@ -217,8 +280,38 @@
       "link_url": "https://storage.courtlistener.com/pdf/2026/11/18/paul_david_hess_v._morphis_pediatric_group_of_lancaster_p.a..pdf",
       "source": "courtlistener-feed",
       "status": "summarized"
+    },
+    "SC:28358": {
+      "attempts": 1,
+      "case_name": "Thomas Ravenel v. Kathryn Dennis",
+      "court": "SC",
+      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 5 opinions",
+      "email_id": "em_4z5w515q3x8pet05jf1nxbjdns",
+      "error": null,
+      "filed_date": "2026-12-09",
+      "first_seen": "2026-12-17T00:38:22Z",
+      "kind": "opinion",
+      "last_attempt": "2026-12-17T00:38:22Z",
+      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28358.pdf",
+      "source": "courtlistener-api",
+      "status": "summarized"
+    },
+    "SC:28359": {
+      "attempts": 1,
+      "case_name": "State v. Desmond Lamar Green",
+      "court": "SC",
+      "digest_subject": "SC Advance Sheet Digest — December 16, 2026 — 5 opinions",
+      "email_id": "em_4z5w515q3x8pet05jf1nxbjdns",
+      "error": null,
+      "filed_date": "2026-12-09",
+      "first_seen": "2026-12-17T00:38:22Z",
+      "kind": "opinion",
+      "last_attempt": "2026-12-17T00:38:22Z",
+      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28359.pdf",
+      "source": "courtlistener-api",
+      "status": "summarized"
     }
   },
-  "updated_at": "2026-12-16T23:23:10Z",
+  "updated_at": "2026-12-17T00:38:23Z",
   "version": 1
 }
