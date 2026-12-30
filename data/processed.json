@@ -19,7 +19,10 @@
     "CL:11436479": "COA:6173",
     "CL:11454156": "SC:28360",
     "CL:11454158": "COA:6174",
-    "CL:11458406": "COA:6175"
+    "CL:11458406": "COA:6175",
+    "CL:11458460": "SC:28362",
+    "CL:11458461": "SC:28363",
+    "CL:11458462": "SC:28361"
   },
   "digests": [
     {
@@ -75,6 +78,17 @@
       ],
       "status": "about_to_send",
       "subject": "SC Advance Sheet Digest — December 30, 2026 — 1 opinion"
+    },
+    {
+      "created_at": "2026-12-30T20:46:11Z",
+      "email_id": "em_4daqk0dfvk975b983nk6ncy84a",
+      "items": [
+        "SC:28361",
+        "SC:28362",
+        "SC:28363"
+      ],
+      "status": "about_to_send",
+      "subject": "SC Advance Sheet Digest — December 30, 2026 — 3 opinions (supplement)"
     }
   ],
   "items": {
@@ -377,8 +391,53 @@
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28360%20.pdf",
       "source": "courtlistener-api",
       "status": "summarized"
+    },
+    "SC:28361": {
+      "attempts": 1,
+      "case_name": "Dennis Michael Gallipeau v. State",
+      "court": "SC",
+      "digest_subject": "SC Advance Sheet Digest — December 30, 2026 — 3 opinions (supplement)",
+      "email_id": "em_4daqk0dfvk975b983nk6ncy84a",
+      "error": null,
+      "filed_date": "2026-12-30",
+      "first_seen": "2026-12-30T20:46:11Z",
+      "kind": "opinion",
+      "last_attempt": "2026-12-30T20:46:11Z",
+      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/%2028361.pdf",
+      "source": "courtlistener-api",
+      "status": "summarized"
+    },
+    "SC:28362": {
+      "attempts": 1,
+      "case_name": "In the Matter of The Honorable David E. \"Ed\" Strickland, Chief Judge of the Abbeville Municipal Court",
+      "court": "SC",
+      "digest_subject": "SC Advance Sheet Digest — December 30, 2026 — 3 opinions (supplement)",
+      "email_id": "em_4daqk0dfvk975b983nk6ncy84a",
+      "error": null,
+      "filed_date": "2026-12-30",
+      "first_seen": "2026-12-30T20:46:11Z",
+      "kind": "opinion",
+      "last_attempt": "2026-12-30T20:46:11Z",
+      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28362%20.pdf",
+      "source": "courtlistener-api",
+      "status": "summarized"
+    },
+    "SC:28363": {
+      "attempts": 1,
+      "case_name": "In the Matter of The Honorable Carolyn Walker Brownlee of the Abbeville Municipal Court",
+      "court": "SC",
+      "digest_subject": "SC Advance Sheet Digest — December 30, 2026 — 3 opinions (supplement)",
+      "email_id": "em_4daqk0dfvk975b983nk6ncy84a",
+      "error": null,
+      "filed_date": "2026-12-30",
+      "first_seen": "2026-12-30T20:46:11Z",
+      "kind": "opinion",
+      "last_attempt": "2026-12-30T20:46:11Z",
+      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28363%20.pdf",
+      "source": "courtlistener-api",
+      "status": "summarized"
     }
   },
-  "updated_at": "2026-12-30T18:32:29Z",
+  "updated_at": "2026-12-30T20:46:11Z",
   "version": 1
 }
