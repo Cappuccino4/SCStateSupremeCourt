@@ -18,7 +18,8 @@
     "CL:11436390": "SC:28355",
     "CL:11436479": "COA:6173",
     "CL:11454156": "SC:28360",
-    "CL:11454158": "COA:6174"
+    "CL:11454158": "COA:6174",
+    "CL:11458406": "COA:6175"
   },
   "digests": [
     {
@@ -65,6 +66,15 @@
       ],
       "status": "about_to_send",
       "subject": "SC Advance Sheet Digest — December 23, 2026 — 2 opinions"
+    },
+    {
+      "created_at": "2026-12-30T18:32:29Z",
+      "email_id": "em_5r7b17c5sx9pd8d6kwj8sv8pgh",
+      "items": [
+        "COA:6175"
+      ],
+      "status": "about_to_send",
+      "subject": "SC Advance Sheet Digest — December 30, 2026 — 1 opinion"
     }
   ],
   "items": {
@@ -233,6 +243,21 @@
       "source": "courtlistener-api",
       "status": "summarized"
     },
+    "COA:6175": {
+      "attempts": 1,
+      "case_name": "State v. Thomas E. McDowell",
+      "court": "COA",
+      "digest_subject": "SC Advance Sheet Digest — December 30, 2026 — 1 opinion",
+      "email_id": "em_5r7b17c5sx9pd8d6kwj8sv8pgh",
+      "error": null,
+      "filed_date": "2026-12-30",
+      "first_seen": "2026-12-30T18:32:29Z",
+      "kind": "opinion",
+      "last_attempt": "2026-12-30T18:32:29Z",
+      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/COA/6175.pdf",
+      "source": "courtlistener-api",
+      "status": "summarized"
+    },
     "SC:28353": {
       "attempts": 1,
       "case_name": "In the Matter of Jason F. Taylor",
@@ -354,6 +379,6 @@
       "status": "summarized"
     }
   },
-  "updated_at": "2026-12-23T16:32:29Z",
+  "updated_at": "2026-12-30T18:32:29Z",
   "version": 1
 }
