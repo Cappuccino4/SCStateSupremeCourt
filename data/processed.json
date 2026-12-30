@@ -22,7 +22,8 @@
     "CL:11458406": "COA:6175",
     "CL:11458460": "SC:28362",
     "CL:11458461": "SC:28363",
-    "CL:11458462": "SC:28361"
+    "CL:11458462": "SC:28361",
+    "CL:11458638": "SC:28364"
   },
   "digests": [
     {
@@ -89,6 +90,15 @@
       ],
       "status": "about_to_send",
       "subject": "SC Advance Sheet Digest — December 30, 2026 — 3 opinions (supplement)"
+    },
+    {
+      "created_at": "2026-12-30T22:26:05Z",
+      "email_id": "em_5ncwj9xsz19qrrbxc05pz3jk6k",
+      "items": [
+        "SC:28364"
+      ],
+      "status": "about_to_send",
+      "subject": "SC Advance Sheet Digest — December 30, 2026 — 1 opinion (supplement)"
     }
   ],
   "items": {
@@ -436,8 +446,23 @@
       "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28363%20.pdf",
       "source": "courtlistener-api",
       "status": "summarized"
+    },
+    "SC:28364": {
+      "attempts": 1,
+      "case_name": "In Re: Application of Duke Energy Progress LLC",
+      "court": "SC",
+      "digest_subject": "SC Advance Sheet Digest — December 30, 2026 — 1 opinion (supplement)",
+      "email_id": "em_5ncwj9xsz19qrrbxc05pz3jk6k",
+      "error": null,
+      "filed_date": "2026-12-30",
+      "first_seen": "2026-12-30T22:26:05Z",
+      "kind": "opinion",
+      "last_attempt": "2026-12-30T22:26:05Z",
+      "link_url": "https://www.sccourts.org/media/opinions/HTMLFiles/SC/28364.pdf",
+      "source": "courtlistener-api",
+      "status": "summarized"
     }
   },
-  "updated_at": "2026-12-30T20:46:11Z",
+  "updated_at": "2026-12-30T22:26:05Z",
   "version": 1
 }
